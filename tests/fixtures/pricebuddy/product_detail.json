@@ -1,0 +1,53 @@
+{
+  "data": {
+    "id": 42,
+    "title": "Dishwasher Detergent Pods",
+    "title_short": "Detergent Pods",
+    "primary_image": "https://images.example.com/pods.jpg",
+    "image": "https://images.example.com/pods.jpg",
+    "notes": null,
+    "price_cache": [
+      {
+        "store_id": 3,
+        "store_name": "Target",
+        "url_id": 7,
+        "url": "https://www.target.com/p/detergent-pods/-/A-12345678",
+        "trend": "down",
+        "price": 19.99,
+        "unit_price": 19.99,
+        "price_factor": 1,
+        "history": {
+          "2026-12-30": 19.99,
+          "2026-12-29": 21.99
+        },
+        "last_scrape": "2026-12-30 12:00:00",
+        "last_checked": "2026-12-30 12:00:00",
+        "check_failed": false,
+        "check_reason": null,
+        "locale": "en-US",
+        "currency": "USD",
+        "unit_of_measure": "count",
+        "availability": "in_stock",
+        "variant": null,
+        "price_breakdown": null
+      }
+    ],
+    "insights": {
+      "hasEnoughData": true,
+      "bestPrice": 19.99,
+      "stats": {
+        "lowest": 18.99,
+        "highest": 24.99,
+        "average": 21.5,
+        "current": 19.99
+      }
+    },
+    "current_price": 19.99,
+    "unit_of_measure": "count",
+    "created_at": "2026-12-01T10:00:00.000000Z",
+    "updated_at": "2026-12-30T12:00:00.000000Z",
+    "paused": false,
+    "unexpected_future_field": "ignored"
+  },
+  "message": "Successfully fetched resource"
+}
