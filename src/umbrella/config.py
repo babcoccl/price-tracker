@@ -52,6 +52,13 @@ class Settings(BaseSettings):
         }
         if not value or value in placeholders[info.field_name]:
             raise ValueError(f"{info.field_name.upper()} must be set to a non-example secret")
+        if info.field_name in {"umbrella_secret_key", "webhook_secret"}:
+            try:
+                value.encode("ascii")
+            except UnicodeEncodeError as exc:
+                raise ValueError(
+                    f"{info.field_name.upper()} must contain only ASCII characters"
+                ) from exc
         return value
 
     @field_validator("database_url")

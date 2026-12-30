@@ -26,6 +26,13 @@ def test_settings_reject_example_secrets():
         )
 
 
+def test_settings_reject_non_ascii_header_secrets():
+    with pytest.raises(ValidationError):
+        Settings(**valid_settings(umbrella_secret_key="secret-äpi-key"))
+    with pytest.raises(ValidationError):
+        Settings(**valid_settings(webhook_secret="secret-webhook-key-🔑"))
+
+
 def test_settings_accept_operator_secrets():
     settings = Settings(**valid_settings())
     assert settings.webhook_secret == "secret-webhook-key"
