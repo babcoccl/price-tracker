@@ -47,6 +47,21 @@ async def test_webhook_enforces_sanity_bounds(client, db_session, seeded_listing
     assert result.scalars().all() == []
 
 
+async def test_manual_sync_links_unmapped_listing_by_pricebuddy_url(
+    client, db_session, seeded_listing
+):
+    listing = await db_session.get(TrackedListing, seeded_listing["listing_id"])
+    listing.pricebuddy_product_id = None
+    listing.pricebuddy_link_id = None
+    await db_session.commit()
+
+    response = await client.post("/api/sync/pricebuddy")
+    assert response.json()["inserted"] == 1
+    await db_session.refresh(listing)
+    assert listing.pricebuddy_product_id == "42"
+    assert listing.pricebuddy_link_id == "7"
+
+
 async def test_manual_sync_deduplicates_for_24_hours(client, db_session, seeded_listing):
     headers = {"X-Webhook-Secret": "test-secret"}
     first = await client.post("/api/sync/pricebuddy", headers=headers)

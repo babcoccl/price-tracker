@@ -148,11 +148,49 @@ async def ingest_pricebuddy_product(
     return status
 
 
+async def link_unmapped_listings(session: AsyncSession, client: PriceBuddyProtocol) -> int:
+    result = await session.execute(
+        listings_query().where(
+            TrackedListing.active.is_(True), TrackedListing.pricebuddy_product_id.is_(None)
+        )
+    )
+    unmapped = list(result.scalars())
+    if not unmapped:
+        return 0
+
+    products = await client.list_products()
+    entries_by_url = {
+        entry.url: (product, entry)
+        for product in products
+        for entry in product.price_cache
+        if entry.url
+    }
+    linked = 0
+    for listing in unmapped:
+        match = entries_by_url.get(listing.url)
+        if match is None:
+            continue
+        product, entry = match
+        listing.pricebuddy_product_id = product.id
+        listing.pricebuddy_link_id = entry.url_id
+        linked += 1
+    return linked
+
+
 async def sync_all_listings(
     session: AsyncSession,
     client: PriceBuddyProtocol,
     listing_ids: list[int] | None = None,
 ) -> dict[str, int]:
+    stats = {"processed": 0, "inserted": 0, "skipped": 0, "rejected": 0, "errors": 0}
+    try:
+        linked = await link_unmapped_listings(session, client)
+        if linked:
+            logger.info("Linked %s Umbrella listings to PriceBuddy products", linked)
+    except Exception:
+        logger.exception("PriceBuddy product catalog fetch failed")
+        stats["errors"] += 1
+
     query = listings_query().where(
         TrackedListing.active.is_(True), TrackedListing.pricebuddy_product_id.is_not(None)
     )
@@ -160,7 +198,6 @@ async def sync_all_listings(
         query = query.where(TrackedListing.id.in_(listing_ids))
     result = await session.execute(query.order_by(TrackedListing.id))
     listings = list(result.scalars())
-    stats = {"processed": 0, "inserted": 0, "skipped": 0, "rejected": 0, "errors": 0}
 
     for listing in listings:
         stats["processed"] += 1
