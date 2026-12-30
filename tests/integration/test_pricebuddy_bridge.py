@@ -59,6 +59,16 @@ async def test_webhook_ignores_untracked_product_id(client, db_session, seeded_l
     assert result.scalars().all() == []
 
 
+async def test_webhook_pack_size_text_is_not_a_product_id(client, seeded_listing):
+    response = await client.post(
+        "/hooks/pricebuddy",
+        json={"title": "Product 12-pack is on sale"},
+        headers={"X-Webhook-Secret": "test-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["inserted"] == 1
+
+
 async def test_webhook_falls_back_when_references_do_not_match(client, seeded_listing):
     response = await client.post(
         "/hooks/pricebuddy",

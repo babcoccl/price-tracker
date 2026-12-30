@@ -15,7 +15,10 @@ from umbrella.services.sync import ingest_pricebuddy_product, listings_query, ut
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["pricebuddy"])
 URL_RE = re.compile(r"https?://[^\s<>\"')]+")
-PRODUCT_RE = re.compile(r"(?:product(?:\s*id)?|pricebuddy(?:\s*product)?)[\s#:]*(\d+)", re.I)
+PRODUCT_RE = re.compile(
+    r"(?:product\s*id[\s#:=]*|product\s*#\s*|pricebuddy(?:\s*product)?[\s#:=]*)(\d+)(?![\d-])",
+    re.I,
+)
 
 
 def flatten_payload(payload: dict[str, Any]) -> dict[str, Any]:
