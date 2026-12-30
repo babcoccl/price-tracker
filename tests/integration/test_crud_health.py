@@ -58,6 +58,28 @@ async def test_retailer_product_and_listing_crud(client):
     assert (await client.delete(f"/api/retailers/{retailer['id']}")).status_code == 204
 
 
+async def test_product_base_unit_cannot_change_after_listing_exists(client):
+    retailer = (
+        await client.post("/api/retailers", json={"name": "Target", "domain": "target.com"})
+    ).json()
+    product = (
+        await client.post("/api/products", json={"name": "Detergent", "base_unit": "count"})
+    ).json()
+    listing_response = await client.post(
+        "/api/listings",
+        json={
+            "canonical_product_id": product["id"],
+            "retailer_id": retailer["id"],
+            "url": "https://www.target.com/p/detergent/-/A-123",
+            "pack_qty": "84",
+            "pack_unit": "count",
+        },
+    )
+    assert listing_response.status_code == 201
+    response = await client.patch(f"/api/products/{product['id']}", json={"base_unit": "oz"})
+    assert response.status_code == 409
+
+
 async def test_listing_rejects_nonpositive_pack_qty(client):
     retailer = (
         await client.post("/api/retailers", json={"name": "Target", "domain": "target.com"})

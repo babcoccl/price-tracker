@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from umbrella.api.deps import SessionDep, require_api_key
-from umbrella.models import CanonicalProduct, Retailer, TrackedListing
+from umbrella.models import CanonicalProduct, PriceObservation, Retailer, TrackedListing
 from umbrella.schemas.core import (
     ListingCreate,
     ListingRead,
@@ -133,6 +133,22 @@ async def update_product(product_id: int, payload: ProductUpdate, session: Sessi
     data = payload.model_dump(exclude_unset=True)
     if "base_unit" in data:
         validate_base_unit(data["base_unit"])
+        if data["base_unit"] != product.base_unit:
+            listing_count = await session.scalar(
+                select(func.count(TrackedListing.id)).where(
+                    TrackedListing.canonical_product_id == product.id
+                )
+            )
+            observation_count = await session.scalar(
+                select(func.count(PriceObservation.id)).where(
+                    PriceObservation.canonical_product_id == product.id
+                )
+            )
+            if listing_count or observation_count:
+                raise HTTPException(
+                    409,
+                    "base_unit cannot change after listings or price observations exist",
+                )
     for key, value in data.items():
         setattr(product, key, value)
     await session.commit()
