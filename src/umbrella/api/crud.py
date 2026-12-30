@@ -224,8 +224,14 @@ async def update_listing(listing_id: int, payload: ListingUpdate, session: Sessi
         **{key: value for key, value in data.items() if key in validation_keys},
     }
     await validate_listing(session, **merged)
+    url_changed = "url" in data and data["url"] != listing.url
     for key, value in data.items():
         setattr(listing, key, value)
+    if url_changed:
+        if "pricebuddy_product_id" not in data:
+            listing.pricebuddy_product_id = None
+        if "pricebuddy_link_id" not in data:
+            listing.pricebuddy_link_id = None
     await commit_or_409(session)
     await session.refresh(listing)
     return listing

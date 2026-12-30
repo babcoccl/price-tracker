@@ -72,6 +72,37 @@ async def test_patch_rejects_null_for_required_fields(client):
     assert response.status_code == 422
 
 
+async def test_listing_url_edit_clears_pricebuddy_links(client):
+    retailer = (
+        await client.post("/api/retailers", json={"name": "Target", "domain": "target.com"})
+    ).json()
+    product = (
+        await client.post("/api/products", json={"name": "Detergent", "base_unit": "count"})
+    ).json()
+    listing = (
+        await client.post(
+            "/api/listings",
+            json={
+                "canonical_product_id": product["id"],
+                "retailer_id": retailer["id"],
+                "url": "https://www.target.com/p/detergent/-/A-123",
+                "pricebuddy_product_id": "42",
+                "pricebuddy_link_id": "7",
+                "pack_qty": "84",
+                "pack_unit": "count",
+            },
+        )
+    ).json()
+
+    response = await client.patch(
+        f"/api/listings/{listing['id']}",
+        json={"url": "https://www.target.com/p/detergent/-/A-456"},
+    )
+    assert response.status_code == 200
+    assert response.json()["pricebuddy_product_id"] is None
+    assert response.json()["pricebuddy_link_id"] is None
+
+
 async def test_product_base_unit_cannot_change_after_listing_exists(client):
     retailer = (
         await client.post("/api/retailers", json={"name": "Target", "domain": "target.com"})
