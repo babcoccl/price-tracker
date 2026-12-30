@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class RetailerCreate(BaseModel):
@@ -16,6 +16,17 @@ class RetailerCreate(BaseModel):
     slickdeals_aliases: list[str] = Field(default_factory=list)
 
 
+def validate_patch_required_fields(model, required_fields: set[str]):
+    invalid = sorted(
+        field
+        for field in required_fields
+        if field in model.model_fields_set and getattr(model, field) is None
+    )
+    if invalid:
+        raise ValueError(f"Required fields cannot be null: {', '.join(invalid)}")
+    return model
+
+
 class RetailerUpdate(BaseModel):
     name: str | None = None
     domain: str | None = None
@@ -26,6 +37,22 @@ class RetailerUpdate(BaseModel):
     watch_storewide_promos: bool | None = None
     sender_domains: list[str] | None = None
     slickdeals_aliases: list[str] | None = None
+
+    @model_validator(mode="after")
+    def required_fields_not_null(self):
+        return validate_patch_required_fields(
+            self,
+            {
+                "name",
+                "domain",
+                "flat_shipping",
+                "estimated_tax_rate",
+                "membership_active",
+                "watch_storewide_promos",
+                "sender_domains",
+                "slickdeals_aliases",
+            },
+        )
 
 
 class RetailerRead(RetailerCreate):
@@ -58,6 +85,13 @@ class ProductUpdate(BaseModel):
     brand_keywords: list[str] | None = None
     notes: str | None = None
     active: bool | None = None
+
+    @model_validator(mode="after")
+    def required_fields_not_null(self):
+        return validate_patch_required_fields(
+            self,
+            {"name", "category", "base_unit", "restock_urgency", "brand_keywords", "active"},
+        )
 
 
 class ProductRead(ProductCreate):
@@ -92,6 +126,13 @@ class ListingUpdate(BaseModel):
     ignore_price_below: Decimal | None = None
     ignore_price_above: Decimal | None = None
     active: bool | None = None
+
+    @model_validator(mode="after")
+    def required_fields_not_null(self):
+        return validate_patch_required_fields(
+            self,
+            {"canonical_product_id", "retailer_id", "url", "pack_qty", "pack_unit", "active"},
+        )
 
 
 class ListingRead(ListingCreate):

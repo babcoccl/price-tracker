@@ -58,6 +58,14 @@ async def test_retailer_product_and_listing_crud(client):
     assert (await client.delete(f"/api/retailers/{retailer['id']}")).status_code == 204
 
 
+async def test_patch_rejects_null_for_required_fields(client):
+    product = (
+        await client.post("/api/products", json={"name": "Detergent", "base_unit": "count"})
+    ).json()
+    response = await client.patch(f"/api/products/{product['id']}", json={"name": None})
+    assert response.status_code == 422
+
+
 async def test_product_base_unit_cannot_change_after_listing_exists(client):
     retailer = (
         await client.post("/api/retailers", json={"name": "Target", "domain": "target.com"})
