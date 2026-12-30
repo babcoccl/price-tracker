@@ -51,6 +51,8 @@ async def validate_listing(
         raise HTTPException(422, "canonical_product_id does not exist")
     if await session.get(Retailer, retailer_id) is None:
         raise HTTPException(422, "retailer_id does not exist")
+    if pack_qty <= 0:
+        raise HTTPException(422, "pack_qty must be greater than zero")
     try:
         convert_unit(pack_qty, pack_unit, product.base_unit)
     except UnitConversionError as exc:

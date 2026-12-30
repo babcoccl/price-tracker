@@ -144,7 +144,7 @@ async def ingest_pricebuddy_product(
         _observation, status = await insert_listing_observation(
             session, listing, entry, source, metadata=metadata, dedupe=dedupe
         )
-    except UnitConversionError:
+    except (UnitConversionError, ValueError):
         logger.exception("Cannot normalize units for listing %s", listing.id)
         return "rejected"
     return status
