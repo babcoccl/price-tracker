@@ -31,6 +31,35 @@ async def test_webhook_accepts_form_and_inserts_observation(client, db_session, 
     assert observation.metadata_json["pricebuddy_product_id"] == "42"
 
 
+async def test_webhook_ignores_deactivated_listing(client, db_session, seeded_listing):
+    listing = await db_session.get(TrackedListing, seeded_listing["listing_id"])
+    listing.active = False
+    await db_session.commit()
+
+    response = await client.post(
+        "/hooks/pricebuddy",
+        json={"product_id": 42},
+        headers={"X-Webhook-Secret": "test-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["processed"] == 0
+    result = await db_session.execute(select(PriceObservation))
+    assert result.scalars().all() == []
+
+
+async def test_webhook_falls_back_when_references_do_not_match(client, seeded_listing):
+    response = await client.post(
+        "/hooks/pricebuddy",
+        json={
+            "title": "Price changed",
+            "body": "See https://unrelated.example.com/product for details",
+        },
+        headers={"X-Webhook-Secret": "test-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["inserted"] == 1
+
+
 async def test_webhook_enforces_sanity_bounds(client, db_session, seeded_listing):
     listing = await db_session.get(TrackedListing, seeded_listing["listing_id"])
     listing.ignore_price_below = Decimal("20.00")

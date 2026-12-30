@@ -59,6 +59,16 @@ def extract_references(payload: dict[str, Any]) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(product_ids)), list(dict.fromkeys(urls))
 
 
+async def fallback_listings(session) -> list[TrackedListing]:
+    result = await session.execute(
+        listings_query()
+        .where(TrackedListing.active.is_(True), TrackedListing.pricebuddy_product_id.is_not(None))
+        .order_by(TrackedListing.last_synced_at.asc().nulls_first(), TrackedListing.id)
+        .limit(20)
+    )
+    return list(result.scalars())
+
+
 async def resolve_listings(session, payload: dict[str, Any]) -> list[TrackedListing]:
     product_ids, urls = extract_references(payload)
     clauses = []
@@ -68,16 +78,19 @@ async def resolve_listings(session, payload: dict[str, Any]) -> list[TrackedList
         clauses.append(TrackedListing.url.in_(urls))
         clauses.append(TrackedListing.pricebuddy_link_id.in_(urls))
     if clauses:
-        result = await session.execute(listings_query().where(or_(*clauses)))
-        return list(result.scalars())
+        reference_filter = or_(*clauses)
+        result = await session.execute(
+            listings_query().where(reference_filter, TrackedListing.active.is_(True))
+        )
+        active_matches = list(result.scalars())
+        if active_matches:
+            return active_matches
+        result = await session.execute(listings_query().where(reference_filter).limit(1))
+        if result.scalar_one_or_none() is not None:
+            return []
+        return await fallback_listings(session)
 
-    result = await session.execute(
-        listings_query()
-        .where(TrackedListing.active.is_(True), TrackedListing.pricebuddy_product_id.is_not(None))
-        .order_by(TrackedListing.last_synced_at.asc().nulls_first(), TrackedListing.id)
-        .limit(20)
-    )
-    return list(result.scalars())
+    return await fallback_listings(session)
 
 
 @router.post("/hooks/pricebuddy", response_model=WebhookResult)
