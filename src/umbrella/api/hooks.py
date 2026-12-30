@@ -1,4 +1,3 @@
-import hmac
 import json
 import logging
 import re
@@ -7,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import or_
 
-from umbrella.api.deps import PriceBuddyDep, SessionDep, SettingsDep
+from umbrella.api.deps import PriceBuddyDep, SessionDep, SettingsDep, secrets_equal
 from umbrella.models import TrackedListing
 from umbrella.schemas.core import WebhookResult
 from umbrella.services.sync import ingest_pricebuddy_product, listings_query, utcnow
@@ -106,7 +105,7 @@ async def pricebuddy_webhook(
     client: PriceBuddyDep,
 ):
     supplied = request.headers.get("x-webhook-secret", "")
-    if not hmac.compare_digest(supplied, settings.webhook_secret):
+    if not secrets_equal(supplied, settings.webhook_secret):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid webhook secret")
 
     content_type = request.headers.get("content-type", "")

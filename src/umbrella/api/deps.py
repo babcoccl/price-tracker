@@ -18,13 +18,20 @@ async def get_pricebuddy_client(settings: SettingsDep) -> AsyncGenerator[PriceBu
         yield client
 
 
+def secrets_equal(supplied: str, expected: str) -> bool:
+    try:
+        return hmac.compare_digest(supplied, expected)
+    except TypeError:
+        return False
+
+
 def bearer_token(request: Request) -> str:
     scheme, _separator, token = request.headers.get("authorization", "").partition(" ")
     return token if scheme.lower() == "bearer" else ""
 
 
 async def require_api_key(request: Request, settings: SettingsDep) -> None:
-    if not hmac.compare_digest(bearer_token(request), settings.umbrella_secret_key):
+    if not secrets_equal(bearer_token(request), settings.umbrella_secret_key):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
 
 
