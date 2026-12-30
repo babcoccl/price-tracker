@@ -1,0 +1,100 @@
+#Deployment note for Antigravity: Before first boot, cross-check the exact upstream pricebuddy and pricebuddy-scraper image tags and Laravel environment variable names against jez500/pricebuddy's current docker-compose.yml, since upstream image tags and DB env prefixes can shift between releases.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dealtracker-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: ${TZ}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    networks:
+      - dealnet
+
+  # Verify exact image tags & env var names against upstream jez500/pricebuddy compose file on first deploy
+  pricebuddy:
+    image: jez500/pricebuddy:latest
+    container_name: dealtracker-pricebuddy
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PRICEBUDDY_PORT:-8086}:80"
+    environment:
+      APP_KEY: ${PRICEBUDDY_APP_KEY}
+      APP_URL: http://localhost:${PRICEBUDDY_PORT:-8086}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: pricebuddy
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SCRAPER_BASE_URL: http://pricebuddy-scraper:3000
+      TZ: ${TZ}
+    volumes:
+      - ./data/pricebuddy:/app/storage
+    mem_limit: 512m
+    networks:
+      - dealnet
+
+  pricebuddy-scraper:
+    image: jez500/pricebuddy-scraper:latest
+    container_name: dealtracker-pb-scraper
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    # Hard ceiling so headless Chromium never starves Synology DSM
+    mem_limit: 1024m
+    shm_size: 512m
+    networks:
+      - dealnet
+
+  umbrella-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dealtracker-umbrella
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pricebuddy:
+        condition: service_started
+    ports:
+      - "${UMBRELLA_PORT:-8085}:8000"
+    env_file:
+      - .env
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - dealnet
+
+  # Uncomment in Milestone 4 when enabling cross-retailer discovery
+  # searxng:
+  #   image: searxng/searxng:latest
+  #   container_name: dealtracker-searxng
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ./docker/searxng:/etc/searxng:rw
+  #   mem_limit: 256m
+  #   networks:
+  #     - dealnet
+
+networks:
+  dealnet:
+    driver: bridge
