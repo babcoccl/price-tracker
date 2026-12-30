@@ -45,8 +45,6 @@ def select_price_cache_entry(
     for entry in product.price_cache:
         if entry.url == listing.url:
             return entry
-    if len(product.price_cache) == 1:
-        return product.price_cache[0]
     return None
 
 
