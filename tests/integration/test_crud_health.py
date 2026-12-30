@@ -58,6 +58,12 @@ async def test_retailer_product_and_listing_crud(client):
     assert (await client.delete(f"/api/retailers/{retailer['id']}")).status_code == 204
 
 
+async def test_duplicate_catalog_entries_return_conflict(client):
+    payload = {"name": "Target", "domain": "target.com"}
+    assert (await client.post("/api/retailers", json=payload)).status_code == 201
+    assert (await client.post("/api/retailers", json=payload)).status_code == 409
+
+
 async def test_patch_rejects_null_for_required_fields(client):
     product = (
         await client.post("/api/products", json={"name": "Detergent", "base_unit": "count"})

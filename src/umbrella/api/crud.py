@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from umbrella.api.deps import SessionDep, require_api_key
 from umbrella.models import CanonicalProduct, PriceObservation, Retailer, TrackedListing
@@ -28,6 +29,14 @@ def validate_base_unit(unit: str) -> None:
         dimension_for_unit(normalized)
     except UnitConversionError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+async def commit_or_409(session) -> None:
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(409, "Resource conflicts with existing catalog data") from exc
 
 
 async def get_or_404(session, model, object_id: int):
@@ -78,7 +87,7 @@ async def list_retailers(session: SessionDep):
 async def create_retailer(payload: RetailerCreate, session: SessionDep):
     retailer = Retailer(**payload.model_dump())
     session.add(retailer)
-    await session.commit()
+    await commit_or_409(session)
     await session.refresh(retailer)
     return retailer
 
@@ -93,7 +102,7 @@ async def update_retailer(retailer_id: int, payload: RetailerUpdate, session: Se
     retailer = await get_or_404(session, Retailer, retailer_id)
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(retailer, key, value)
-    await session.commit()
+    await commit_or_409(session)
     await session.refresh(retailer)
     return retailer
 
@@ -102,7 +111,7 @@ async def update_retailer(retailer_id: int, payload: RetailerUpdate, session: Se
 async def delete_retailer(retailer_id: int, session: SessionDep):
     retailer = await get_or_404(session, Retailer, retailer_id)
     await session.delete(retailer)
-    await session.commit()
+    await commit_or_409(session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -117,7 +126,7 @@ async def create_product(payload: ProductCreate, session: SessionDep):
     validate_base_unit(payload.base_unit)
     product = CanonicalProduct(**payload.model_dump())
     session.add(product)
-    await session.commit()
+    await commit_or_409(session)
     await session.refresh(product)
     return product
 
@@ -151,7 +160,7 @@ async def update_product(product_id: int, payload: ProductUpdate, session: Sessi
                 )
     for key, value in data.items():
         setattr(product, key, value)
-    await session.commit()
+    await commit_or_409(session)
     await session.refresh(product)
     return product
 
@@ -160,7 +169,7 @@ async def update_product(product_id: int, payload: ProductUpdate, session: Sessi
 async def delete_product(product_id: int, session: SessionDep):
     product = await get_or_404(session, CanonicalProduct, product_id)
     await session.delete(product)
-    await session.commit()
+    await commit_or_409(session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -183,7 +192,7 @@ async def create_listing(payload: ListingCreate, session: SessionDep):
     )
     listing = TrackedListing(**payload.model_dump())
     session.add(listing)
-    await session.commit()
+    await commit_or_409(session)
     await session.refresh(listing)
     return listing
 
@@ -217,7 +226,7 @@ async def update_listing(listing_id: int, payload: ListingUpdate, session: Sessi
     await validate_listing(session, **merged)
     for key, value in data.items():
         setattr(listing, key, value)
-    await session.commit()
+    await commit_or_409(session)
     await session.refresh(listing)
     return listing
 
@@ -226,5 +235,5 @@ async def update_listing(listing_id: int, payload: ListingUpdate, session: Sessi
 async def delete_listing(listing_id: int, session: SessionDep):
     listing = await get_or_404(session, TrackedListing, listing_id)
     await session.delete(listing)
-    await session.commit()
+    await commit_or_409(session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
