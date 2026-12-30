@@ -1,0 +1,33 @@
+{
+  "data": [
+    {
+      "id": 42,
+      "title": "Dishwasher Detergent Pods",
+      "image": "https://images.example.com/pods.jpg",
+      "price_cache": [
+        {
+          "store_id": 3,
+          "store_name": "Target",
+          "url_id": 7,
+          "url": "https://www.target.com/p/detergent-pods/-/A-12345678",
+          "price": 19.99,
+          "unit_price": 19.99,
+          "availability": "in_stock"
+        }
+      ],
+      "current_price": 19.99,
+      "updated_at": "2026-12-30T12:00:00.000000Z"
+    }
+  ],
+  "links": {
+    "first": "http://pricebuddy/api/products?page=1",
+    "last": "http://pricebuddy/api/products?page=1",
+    "prev": null,
+    "next": null
+  },
+  "meta": {
+    "current_page": 1,
+    "per_page": 100,
+    "total": 1
+  }
+}

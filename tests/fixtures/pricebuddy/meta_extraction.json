@@ -1,0 +1,15 @@
+{
+  "data": {
+    "title": "Dishwasher Detergent Pods",
+    "price": 19.99,
+    "currency": "USD",
+    "locale": "en-US",
+    "image": "https://images.example.com/pods.jpg",
+    "store": {},
+    "healing": {
+      "attempted": false,
+      "applied": false,
+      "reason": "disabled"
+    }
+  }
+}

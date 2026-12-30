@@ -1,0 +1,73 @@
+async def test_health_and_ready(client):
+    health = await client.get("/health")
+    ready = await client.get("/ready")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+    assert ready.status_code == 200
+    assert ready.json() == {"status": "ready"}
+
+
+async def test_retailer_product_and_listing_crud(client):
+    retailer_payload = {
+        "name": "Target",
+        "domain": "target.com",
+        "shipping_threshold": "35.00",
+        "flat_shipping": "5.00",
+        "estimated_tax_rate": "0.0550",
+    }
+    retailer_response = await client.post("/api/retailers", json=retailer_payload)
+    assert retailer_response.status_code == 201
+    retailer = retailer_response.json()
+
+    product_response = await client.post(
+        "/api/products", json={"name": "Paper towels", "base_unit": "sheet"}
+    )
+    assert product_response.status_code == 201
+    product = product_response.json()
+
+    listing_payload = {
+        "canonical_product_id": product["id"],
+        "retailer_id": retailer["id"],
+        "url": "https://www.target.com/p/paper-towels/-/A-123",
+        "pricebuddy_product_id": "42",
+        "pricebuddy_link_id": "7",
+        "pack_qty": "12",
+        "pack_unit": "sheet",
+    }
+    listing_response = await client.post("/api/listings", json=listing_payload)
+    assert listing_response.status_code == 201
+    listing = listing_response.json()
+    assert listing["last_synced_at"] is None
+
+    patch_response = await client.patch(
+        f"/api/listings/{listing['id']}", json={"ignore_price_below": "5.00"}
+    )
+    assert patch_response.status_code == 200
+    assert patch_response.json()["ignore_price_below"] == "5.00"
+
+    assert (await client.get("/api/retailers")).json()[0]["domain"] == "target.com"
+    assert (await client.get(f"/api/products/{product['id']}")).json()["name"] == "Paper towels"
+    assert (await client.get(f"/api/listings/{listing['id']}")).status_code == 200
+    assert (await client.delete(f"/api/listings/{listing['id']}")).status_code == 204
+    assert (await client.delete(f"/api/products/{product['id']}")).status_code == 204
+    assert (await client.delete(f"/api/retailers/{retailer['id']}")).status_code == 204
+
+
+async def test_listing_rejects_incompatible_pack_unit(client):
+    retailer = (
+        await client.post("/api/retailers", json={"name": "Target", "domain": "target.com"})
+    ).json()
+    product = (
+        await client.post("/api/products", json={"name": "Detergent", "base_unit": "count"})
+    ).json()
+    response = await client.post(
+        "/api/listings",
+        json={
+            "canonical_product_id": product["id"],
+            "retailer_id": retailer["id"],
+            "url": "https://www.target.com/p/detergent/-/A-123",
+            "pack_qty": "1",
+            "pack_unit": "oz",
+        },
+    )
+    assert response.status_code == 422

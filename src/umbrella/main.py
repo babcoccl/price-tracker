@@ -1,0 +1,59 @@
+import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from fastapi import FastAPI
+
+from umbrella.adapters.pricebuddy import PriceBuddyClient
+from umbrella.api.crud import router as crud_router
+from umbrella.api.hooks import router as hooks_router
+from umbrella.api.system import router as system_router
+from umbrella.config import get_settings
+from umbrella.db.session import AsyncSessionLocal
+from umbrella.logging_config import configure_logging
+from umbrella.services.sync import sync_all_listings
+
+configure_logging()
+logger = logging.getLogger(__name__)
+
+
+async def run_scheduled_pricebuddy_sync() -> None:
+    settings = get_settings()
+    try:
+        async with AsyncSessionLocal() as session:
+            async with PriceBuddyClient(
+                settings.pricebuddy_url, settings.pricebuddy_api_key
+            ) as client:
+                stats = await sync_all_listings(session, client)
+        logger.info("PriceBuddy reconciliation completed", extra=stats)
+    except Exception:
+        logger.exception("PriceBuddy reconciliation failed")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    settings = get_settings()
+    scheduler = AsyncIOScheduler(timezone=settings.tz)
+    scheduler.add_job(
+        run_scheduled_pricebuddy_sync,
+        "interval",
+        hours=settings.sync_interval_hours,
+        id="pricebuddy-reconciliation",
+        replace_existing=True,
+    )
+    scheduler.start()
+    app.state.scheduler = scheduler
+    yield
+    scheduler.shutdown(wait=False)
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Umbrella Price Intelligence", lifespan=lifespan)
+    app.include_router(system_router)
+    app.include_router(crud_router)
+    app.include_router(hooks_router)
+    return app
+
+
+app = create_app()
