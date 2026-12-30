@@ -1,7 +1,7 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 
-from umbrella.api.deps import SessionDep
+from umbrella.api.deps import SessionDep, require_api_key
 from umbrella.models import CanonicalProduct, Retailer, TrackedListing
 from umbrella.schemas.core import (
     ListingCreate,
@@ -16,7 +16,7 @@ from umbrella.schemas.core import (
 )
 from umbrella.services.pricing import UnitConversionError, convert_unit, dimension_for_unit
 
-router = APIRouter(prefix="/api", tags=["core"])
+router = APIRouter(prefix="/api", tags=["core"], dependencies=[Depends(require_api_key)])
 BASE_UNITS = {"oz", "lb", "g", "fl_oz", "ml", "count", "sheet"}
 
 

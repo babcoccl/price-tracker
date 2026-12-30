@@ -1,3 +1,8 @@
+async def test_catalog_requires_api_key(client):
+    response = await client.get("/api/retailers", headers={"Authorization": "Bearer wrong"})
+    assert response.status_code == 401
+
+
 async def test_health_and_ready(client):
     health = await client.get("/health")
     ready = await client.get("/ready")

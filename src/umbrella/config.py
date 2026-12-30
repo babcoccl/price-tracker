@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,15 +8,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     postgres_user: str = "dealtracker"
-    postgres_password: str = "change_me_strong_password"
+    postgres_password: str
     postgres_db: str = "umbrella"
 
     umbrella_port: int = 8085
-    umbrella_secret_key: str = "change_me_random_hex_64"
-    webhook_secret: str = "change_me_webhook_shared_secret"
-    database_url: str = (
-        "postgresql+asyncpg://dealtracker:change_me_strong_password@postgres:5432/umbrella"
-    )
+    umbrella_secret_key: str
+    webhook_secret: str
+    database_url: str
     sync_interval_hours: int = 6
     digest_cron_hour: int = 8
     tz: str = "America/New_York"
@@ -42,6 +41,25 @@ class Settings(BaseSettings):
         "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1"
     )
     searxng_url: str = "http://searxng:8080"
+
+    @field_validator("postgres_password", "umbrella_secret_key", "webhook_secret")
+    @classmethod
+    def reject_empty_or_example_secret(cls, value: str, info) -> str:
+        placeholders = {
+            "postgres_password": {"change_me_strong_password"},
+            "umbrella_secret_key": {"change_me_random_hex_64"},
+            "webhook_secret": {"change_me_webhook_shared_secret"},
+        }
+        if not value or value in placeholders[info.field_name]:
+            raise ValueError(f"{info.field_name.upper()} must be set to a non-example secret")
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def reject_example_database_url(cls, value: str) -> str:
+        if not value or "change_me_strong_password" in value:
+            raise ValueError("DATABASE_URL must be set and must not use the example password")
+        return value
 
 
 @lru_cache

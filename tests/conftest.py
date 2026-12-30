@@ -1,6 +1,13 @@
+# ruff: noqa: E402
 import json
+import os
 from decimal import Decimal
 from pathlib import Path
+
+os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+os.environ.setdefault("POSTGRES_PASSWORD", "test-postgres-password")
+os.environ.setdefault("UMBRELLA_SECRET_KEY", "test-api-secret")
+os.environ.setdefault("WEBHOOK_SECRET", "test-secret")
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -69,6 +76,8 @@ async def client(session_factory, fake_pricebuddy):
 
     settings = Settings(
         database_url="sqlite+aiosqlite:///:memory:",
+        postgres_password="test-postgres-password",
+        umbrella_secret_key="test-api-secret",
         webhook_secret="test-secret",
         pricebuddy_url="http://pricebuddy.test",
         pricebuddy_api_key="token",
@@ -76,7 +85,11 @@ async def client(session_factory, fake_pricebuddy):
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_settings] = lambda: settings
     app.dependency_overrides[get_pricebuddy_client] = lambda: fake_pricebuddy
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as test_client:
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": "Bearer test-api-secret"},
+    ) as test_client:
         yield test_client
     app.dependency_overrides.clear()
 

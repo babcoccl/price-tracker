@@ -1,7 +1,8 @@
+import hmac
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from umbrella.adapters.pricebuddy import PriceBuddyClient
@@ -17,4 +18,15 @@ async def get_pricebuddy_client(settings: SettingsDep) -> AsyncGenerator[PriceBu
         yield client
 
 
+def bearer_token(request: Request) -> str:
+    scheme, _separator, token = request.headers.get("authorization", "").partition(" ")
+    return token if scheme.lower() == "bearer" else ""
+
+
+async def require_api_key(request: Request, settings: SettingsDep) -> None:
+    if not hmac.compare_digest(bearer_token(request), settings.umbrella_secret_key):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
+
+
 PriceBuddyDep = Annotated[PriceBuddyClient, Depends(get_pricebuddy_client)]
+AuthDep = Annotated[None, Depends(require_api_key)]

@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from sqlalchemy import text
 
-from umbrella.api.deps import PriceBuddyDep, SessionDep
+from umbrella.api.deps import AuthDep, PriceBuddyDep, SessionDep
 from umbrella.schemas.core import SyncStats
 from umbrella.services.sync import sync_all_listings
 
@@ -20,5 +20,5 @@ async def ready(session: SessionDep):
 
 
 @router.post("/api/sync/pricebuddy", response_model=SyncStats)
-async def sync_pricebuddy(session: SessionDep, client: PriceBuddyDep):
+async def sync_pricebuddy(_auth: AuthDep, session: SessionDep, client: PriceBuddyDep):
     return await sync_all_listings(session, client)
