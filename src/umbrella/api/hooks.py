@@ -85,6 +85,8 @@ async def resolve_listings(session, payload: dict[str, Any]) -> list[TrackedList
         active_matches = list(result.scalars())
         if active_matches:
             return active_matches
+        if product_ids:
+            return []
         result = await session.execute(listings_query().where(reference_filter).limit(1))
         if result.scalar_one_or_none() is not None:
             return []

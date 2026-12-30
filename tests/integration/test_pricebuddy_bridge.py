@@ -47,6 +47,18 @@ async def test_webhook_ignores_deactivated_listing(client, db_session, seeded_li
     assert result.scalars().all() == []
 
 
+async def test_webhook_ignores_untracked_product_id(client, db_session, seeded_listing):
+    response = await client.post(
+        "/hooks/pricebuddy",
+        json={"product_id": 999},
+        headers={"X-Webhook-Secret": "test-secret"},
+    )
+    assert response.status_code == 200
+    assert response.json()["processed"] == 0
+    result = await db_session.execute(select(PriceObservation))
+    assert result.scalars().all() == []
+
+
 async def test_webhook_falls_back_when_references_do_not_match(client, seeded_listing):
     response = await client.post(
         "/hooks/pricebuddy",
