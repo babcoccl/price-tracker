@@ -154,3 +154,126 @@ class SyncStats(BaseModel):
 
 class WebhookResult(SyncStats):
     received: bool
+
+
+class PromoEventCreate(BaseModel):
+    retailer_id: int | None = None
+    source: str = "manual"
+    external_ref: str | None = None
+    raw_title: str
+    raw_body: str | None = None
+    parse_status: str = "parsed"
+    discount_type: str | None = None
+    discount_value: Decimal | None = None
+    min_spend: Decimal | None = None
+    scope_type: str | None = None
+    scope_keywords: list[str] = Field(default_factory=list)
+    promo_code: str | None = None
+    starts_at: datetime | None = None
+    expires_at: datetime | None = None
+    confidence: Decimal | None = None
+
+
+class PromoEventUpdate(BaseModel):
+    retailer_id: int | None = None
+    source: str | None = None
+    external_ref: str | None = None
+    raw_title: str | None = None
+    raw_body: str | None = None
+    parse_status: str | None = None
+    discount_type: str | None = None
+    discount_value: Decimal | None = None
+    min_spend: Decimal | None = None
+    scope_type: str | None = None
+    scope_keywords: list[str] | None = None
+    promo_code: str | None = None
+    starts_at: datetime | None = None
+    expires_at: datetime | None = None
+    confidence: Decimal | None = None
+
+
+class PromoEventRead(PromoEventCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    parse_attempts: int
+    created_at: datetime
+
+
+class AppliedPromo(BaseModel):
+    id: int
+    retailer_id: int | None
+    title: str
+    discount_type: str
+    discount_value: Decimal | None
+    min_spend: Decimal | None
+    scope_type: str | None
+    promo_code: str | None = None
+    expires_at: datetime | None = None
+
+
+class ObservationPoint(BaseModel):
+    observed_at: datetime
+    listing_id: int | None
+    retailer_id: int
+    raw_price: Decimal
+    landed_price: Decimal
+    effective_unit_price: Decimal
+    price_type: str
+    in_stock: bool
+
+
+class ProductScore(BaseModel):
+    canonical_product_id: int
+    product_name: str
+    category: str
+    restock_urgency: str
+    best_listing_id: int | None = None
+    retailer_id: int | None = None
+    retailer_name: str | None = None
+    landed_price: Decimal | None = None
+    effective_unit_price: Decimal | None = None
+    virtual_stacked_unit_price: Decimal | None = None
+    applied_promo: AppliedPromo | None = None
+    median_90d: Decimal | None = None
+    percentile_180d: Decimal | None = None
+    observation_count: int
+    verdict: str
+    shrinkflation_detected: bool
+    percent_below_median_90d: Decimal | None = None
+    history: list[ObservationPoint] = Field(default_factory=list)
+
+
+class DealSummary(BaseModel):
+    canonical_product_id: int
+    product_name: str
+    category: str
+    restock_urgency: str
+    retailer_name: str | None = None
+    landed_price: Decimal | None = None
+    effective_unit_price: Decimal | None = None
+    virtual_stacked_unit_price: Decimal | None = None
+    median_90d: Decimal | None = None
+    percentile_180d: Decimal | None = None
+    percent_below_median_90d: Decimal | None = None
+    verdict: str
+    applied_promo: AppliedPromo | None = None
+    shrinkflation_detected: bool
+
+
+class NotificationDelivery(BaseModel):
+    sent: bool
+    channel: str
+    detail: str
+
+
+class DigestPayload(BaseModel):
+    generated_at: datetime
+    deals: list[DealSummary]
+    sitewide_promos: list[PromoEventRead]
+
+
+class DigestResult(BaseModel):
+    sent: bool
+    skipped_empty: bool
+    payload: DigestPayload

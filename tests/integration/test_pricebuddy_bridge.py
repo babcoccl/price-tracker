@@ -146,3 +146,34 @@ async def test_manual_sync_inserts_on_stock_or_price_change(
     payload["data"]["price_cache"][0]["price"] = 18.99
     third = await client.post("/api/sync/pricebuddy")
     assert third.json()["inserted"] == 1
+
+
+class RecordingNotifier:
+    channel = "ntfy"
+
+    def __init__(self):
+        self.messages = []
+
+    async def send(self, title, body, *, priority="default", tags=None, click_url=None):
+        self.messages.append((title, body, priority, tags, click_url))
+        return True
+
+
+async def test_reconciliation_sync_triggers_instant_stock_up_alert(
+    db_session, fake_pricebuddy, seeded_listing
+):
+    from decimal import Decimal
+
+    from umbrella.models import CanonicalProduct
+    from umbrella.services.sync import sync_all_listings
+
+    product = await db_session.get(CanonicalProduct, seeded_listing["product_id"])
+    product.target_unit_price = Decimal("0.40")
+    await db_session.commit()
+    notifier = RecordingNotifier()
+
+    stats = await sync_all_listings(db_session, fake_pricebuddy, notifier=notifier)
+
+    assert stats["inserted"] == 1
+    assert len(notifier.messages) == 1
+    assert notifier.messages[0][0] == "Stock up: Detergent pods"

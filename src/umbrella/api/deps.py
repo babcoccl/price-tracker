@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from umbrella.adapters.notifier import Notifier, build_notifier
 from umbrella.adapters.pricebuddy import PriceBuddyClient
 from umbrella.config import Settings, get_settings
 from umbrella.db.session import get_session
@@ -35,5 +36,10 @@ async def require_api_key(request: Request, settings: SettingsDep) -> None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid API key")
 
 
+def get_notifier(settings: SettingsDep) -> Notifier:
+    return build_notifier(settings)
+
+
 PriceBuddyDep = Annotated[PriceBuddyClient, Depends(get_pricebuddy_client)]
+NotifierDep = Annotated[Notifier, Depends(get_notifier)]
 AuthDep = Annotated[None, Depends(require_api_key)]
