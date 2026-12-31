@@ -77,6 +77,7 @@ def duplicate_or_fresh(
     same_state = (
         latest.raw_price == entry.price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         and latest.in_stock == entry.in_stock
+        and latest.price_type == entry.price_type
         and latest.pack_qty == listing.pack_qty
         and latest.pack_unit == listing.pack_unit
     )

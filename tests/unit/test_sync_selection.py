@@ -1,8 +1,8 @@
 from decimal import Decimal
 
 from umbrella.adapters.pricebuddy import PriceBuddyProduct, PriceCacheEntry
-from umbrella.models import TrackedListing
-from umbrella.services.sync import select_price_cache_entry
+from umbrella.models import PriceObservation, TrackedListing
+from umbrella.services.sync import duplicate_or_fresh, select_price_cache_entry, utcnow
 
 
 def entry(url_id: str, url: str) -> PriceCacheEntry:
@@ -39,3 +39,18 @@ def test_single_price_cache_entry_does_not_fallback_to_unmatched_listing():
         raw={},
     )
     assert select_price_cache_entry(product, listing) is None
+
+
+def test_price_type_change_is_not_treated_as_duplicate():
+    now = utcnow()
+    listing = TrackedListing(pack_qty=Decimal("1"), pack_unit="count")
+    latest = PriceObservation(
+        observed_at=now,
+        raw_price=Decimal("10.00"),
+        pack_qty=Decimal("1"),
+        pack_unit="count",
+        price_type="member_only",
+        in_stock=True,
+    )
+
+    assert not duplicate_or_fresh(latest, listing, entry("7", "https://example.com/mine"), now)
