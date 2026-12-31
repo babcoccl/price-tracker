@@ -392,7 +392,7 @@ async def test_web_ui_requires_household_authentication(client):
 
     good_login = await client.post(
         "/login",
-        data={"password": "test-secret"},
+        data={"password": "test-household-passcode"},
         headers={"Authorization": ""},
         follow_redirects=False,
     )

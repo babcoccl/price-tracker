@@ -8,6 +8,7 @@ os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 os.environ.setdefault("POSTGRES_PASSWORD", "test-postgres-password")
 os.environ.setdefault("UMBRELLA_SECRET_KEY", "test-api-secret")
 os.environ.setdefault("WEBHOOK_SECRET", "test-secret")
+os.environ.setdefault("HOUSEHOLD_PASSCODE", "test-household-passcode")
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -79,6 +80,7 @@ async def client(session_factory, fake_pricebuddy):
         postgres_password="test-postgres-password",
         umbrella_secret_key="test-api-secret",
         webhook_secret="test-secret",
+        household_passcode="test-household-passcode",
         pricebuddy_url="http://pricebuddy.test",
         pricebuddy_api_key="token",
     )

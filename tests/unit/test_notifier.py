@@ -11,6 +11,7 @@ def settings_with_ntfy(url: str) -> Settings:
         postgres_password="postgres-secret",
         umbrella_secret_key="api-secret",
         webhook_secret="webhook-secret",
+        household_passcode="household-passcode",
         ntfy_url=url,
     )
 

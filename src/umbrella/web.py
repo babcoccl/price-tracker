@@ -84,7 +84,7 @@ def valid_web_auth_cookie(cookie: str, secret: str, now: int | None = None) -> b
 
 
 def household_passcode(settings) -> str:
-    return settings.household_passcode or settings.webhook_secret
+    return settings.household_passcode
 
 
 async def require_web_auth(request: Request, settings: SettingsDep) -> None:

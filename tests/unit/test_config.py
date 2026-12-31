@@ -10,6 +10,7 @@ def valid_settings(**overrides):
         "postgres_password": "secret-db-password",
         "umbrella_secret_key": "secret-api-key",
         "webhook_secret": "secret-webhook-key",
+        "household_passcode": "secret-household-passcode",
     }
     values.update(overrides)
     return values
@@ -36,3 +37,14 @@ def test_settings_reject_non_ascii_header_secrets():
 def test_settings_accept_operator_secrets():
     settings = Settings(**valid_settings())
     assert settings.webhook_secret == "secret-webhook-key"
+    assert settings.household_passcode == "secret-household-passcode"
+
+
+def test_settings_require_distinct_household_passcode(monkeypatch):
+    monkeypatch.delenv("HOUSEHOLD_PASSCODE", raising=False)
+    values = valid_settings()
+    del values["household_passcode"]
+    with pytest.raises(ValidationError):
+        Settings(**values)
+    with pytest.raises(ValidationError):
+        Settings(**valid_settings(household_passcode="change_me_household_passcode"))
