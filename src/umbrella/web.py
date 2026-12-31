@@ -83,8 +83,8 @@ def valid_web_auth_cookie(cookie: str, secret: str, now: int | None = None) -> b
     return secrets_equal(cookie, web_auth_token(secret, expires_at))
 
 
-def household_passcode(settings) -> str:
-    return settings.household_passcode
+def household_passcode(settings) -> str | None:
+    return settings.household_passcode or None
 
 
 async def require_web_auth(request: Request, settings: SettingsDep) -> None:
@@ -256,7 +256,15 @@ async def login_page(request: Request):
 async def login_form(request: Request, settings: SettingsDep):
     data = await request.form()
     password = str(data.get("password", ""))
-    if not secrets_equal(password, household_passcode(settings)):
+    expected = household_passcode(settings)
+    if expected is None:
+        return template(
+            request,
+            "login.html",
+            {"error": "Set HOUSEHOLD_PASSCODE before using household login"},
+            status_code=503,
+        )
+    if not secrets_equal(password, expected):
         return template(
             request, "login.html", {"error": "Incorrect household passcode"}, status_code=401
         )

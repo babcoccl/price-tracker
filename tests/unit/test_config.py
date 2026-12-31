@@ -40,11 +40,11 @@ def test_settings_accept_operator_secrets():
     assert settings.household_passcode == "secret-household-passcode"
 
 
-def test_settings_require_distinct_household_passcode(monkeypatch):
+def test_household_passcode_is_optional_but_placeholder_is_rejected(monkeypatch):
     monkeypatch.delenv("HOUSEHOLD_PASSCODE", raising=False)
     values = valid_settings()
     del values["household_passcode"]
-    with pytest.raises(ValidationError):
-        Settings(**values)
+    settings = Settings(**values)
+    assert settings.household_passcode == ""
     with pytest.raises(ValidationError):
         Settings(**valid_settings(household_passcode="change_me_household_passcode"))
