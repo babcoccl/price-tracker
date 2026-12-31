@@ -259,12 +259,14 @@ async def test_household_form_flows(client, seeded_listing, session_factory):
     assert urgency.status_code == 200
     assert "Need Soon" in urgency.text
     assert "Mark Watch" in urgency.text
+    assert 'id="need-soon-count" hx-swap-oob="true">2<' in urgency.text
     second = await client.patch(
         f"/ui/products/{seeded_listing['product_id']}/urgency",
         data={"restock_urgency": "watch"},
     )
     assert second.status_code == 200
     assert "Mark Stocked" in second.text
+    assert 'id="need-soon-count" hx-swap-oob="true">1<' in second.text
 
     manual = await client.post(
         f"/ui/products/{seeded_listing['product_id']}/observations/manual",

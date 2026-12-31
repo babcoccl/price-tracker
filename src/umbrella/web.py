@@ -329,10 +329,20 @@ async def update_urgency(product_id: int, request: Request, session: SessionDep)
         raise HTTPException(422, "Invalid restock urgency")
     product.restock_urgency = urgency
     await commit_or_409(session)
+    need_soon_count = await session.scalar(
+        select(func.count(CanonicalProduct.id)).where(
+            CanonicalProduct.active.is_(True),
+            CanonicalProduct.restock_urgency == "need_soon",
+        )
+    )
     return template(
         request,
         "partials/urgency_controls.html",
-        {"product_id": product_id, "restock_urgency": urgency},
+        {
+            "product_id": product_id,
+            "restock_urgency": urgency,
+            "need_soon_count": need_soon_count or 0,
+        },
     )
 
 
