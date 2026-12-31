@@ -220,7 +220,14 @@ async def latest_listing_rows(
         if listing.id in seen_listings:
             continue
         seen_listings.add(listing.id)
-        if observation.in_stock and in_bounds(listing, observation.raw_price):
+        member_price_available = (
+            observation.price_type != "member_only" or retailer.membership_active
+        )
+        if (
+            observation.in_stock
+            and member_price_available
+            and in_bounds(listing, observation.raw_price)
+        ):
             latest[listing.id] = (observation, listing, retailer)
     return list(latest.values())
 

@@ -365,3 +365,21 @@ async def test_latest_out_of_stock_observation_excludes_listing_from_current_bes
 
     assert score.best_listing_id is None
     assert score.verdict == "normal"
+
+
+@pytest.mark.asyncio
+async def test_member_only_current_price_requires_active_membership(db_session):
+    retailer, product, listing = await seed_product(db_session, target=Decimal("0.25"))
+    await add_observation(
+        db_session, product, listing, retailer, unit_price="0.20", price_type="member_only"
+    )
+
+    unavailable = await score_product(db_session, product.id)
+    assert unavailable.best_listing_id is None
+    assert unavailable.verdict == "normal"
+
+    retailer.membership_active = True
+    await db_session.flush()
+    available = await score_product(db_session, product.id)
+    assert available.best_listing_id == listing.id
+    assert available.verdict == "stock_up"
