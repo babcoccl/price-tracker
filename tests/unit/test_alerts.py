@@ -180,6 +180,8 @@ async def test_free_virtual_price_is_used_for_cooldown_and_alert_body(db_session
     assert await maybe_send_instant_alert(db_session, notifier, product.id) is True
     assert len(notifier.messages) == 2
     assert "$0.0000/unit" in notifier.messages[1]["body"]
+    assert await maybe_send_instant_alert(db_session, notifier, product.id) is False
+    assert len(notifier.messages) == 2
 
 
 @pytest.mark.asyncio

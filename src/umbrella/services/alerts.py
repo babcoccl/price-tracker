@@ -127,7 +127,7 @@ async def maybe_send_instant_alert(
         if previous_raw is None:
             return False
         previous = Decimal(str(previous_raw))
-        if current > previous * Decimal("0.95"):
+        if previous <= 0 or current > previous * Decimal("0.95"):
             return False
 
     title, body = instant_alert_content(score)
