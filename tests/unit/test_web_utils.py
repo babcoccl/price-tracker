@@ -38,3 +38,10 @@ def test_web_auth_cookie_expires_even_when_signature_is_valid():
     assert not valid_web_auth_cookie(expired, secret)
     assert valid_web_auth_cookie(current, secret)
     assert not valid_web_auth_cookie(current[:-1] + "0", secret)
+
+
+def test_secret_comparison_supports_non_ascii_passcodes():
+    from umbrella.api.deps import secrets_equal
+
+    assert secrets_equal("hōusehold-passcode", "hōusehold-passcode")
+    assert not secrets_equal("hōusehold-passcode", "household-passcode")

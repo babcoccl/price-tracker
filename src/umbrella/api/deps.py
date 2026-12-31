@@ -20,10 +20,7 @@ async def get_pricebuddy_client(settings: SettingsDep) -> AsyncGenerator[PriceBu
 
 
 def secrets_equal(supplied: str, expected: str) -> bool:
-    try:
-        return hmac.compare_digest(supplied, expected)
-    except TypeError:
-        return False
+    return hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
 
 
 def bearer_token(request: Request) -> str:
