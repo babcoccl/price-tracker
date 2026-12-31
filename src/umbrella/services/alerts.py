@@ -171,6 +171,7 @@ async def active_sitewide_promos(session: AsyncSession, now: datetime) -> list[P
         .where(
             Retailer.watch_storewide_promos.is_(True),
             PromoEvent.scope_type == "sitewide",
+            PromoEvent.parse_status != "ignored",
             func.coalesce(PromoEvent.starts_at, PromoEvent.created_at) <= now,
             PromoEvent.expires_at >= now,
         )

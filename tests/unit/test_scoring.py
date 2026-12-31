@@ -416,3 +416,14 @@ async def test_moved_listing_does_not_remain_current_offer_on_old_product(db_ses
 
     assert old_score.best_listing_id is None
     assert new_score.best_listing_id == listing.id
+
+
+@pytest.mark.asyncio
+async def test_ignored_promo_does_not_virtual_stack(db_session):
+    retailer, product, _ = await seed_current_listing(db_session)
+    await add_promo(db_session, retailer, parse_status="ignored")
+
+    score = await score_product(db_session, product.id)
+
+    assert score.virtual_stacked_unit_price is None
+    assert score.applied_promo is None

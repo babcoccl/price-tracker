@@ -180,3 +180,17 @@ async def test_free_virtual_price_is_used_for_cooldown_and_alert_body(db_session
     assert await maybe_send_instant_alert(db_session, notifier, product.id) is True
     assert len(notifier.messages) == 2
     assert "$0.0000/unit" in notifier.messages[1]["body"]
+
+
+@pytest.mark.asyncio
+async def test_ignored_sitewide_promo_is_omitted_from_digest(db_session):
+    _, product, listing = await seed_product(db_session, target=Decimal("0.25"))
+    retailer = await db_session.get(Retailer, listing.retailer_id)
+    await add_observation(db_session, product, listing, retailer, unit_price="0.20")
+    await add_promo(db_session, retailer, raw_title="Ignored promo", parse_status="ignored")
+    await db_session.commit()
+
+    result = await send_household_digest(db_session, RecordingNotifier(), dry_run=True)
+
+    assert len(result.payload.deals) == 1
+    assert result.payload.sitewide_promos == []

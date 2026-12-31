@@ -126,6 +126,7 @@ async def active_retailer_promos(
         select(PromoEvent)
         .where(
             PromoEvent.retailer_id == retailer_id,
+            PromoEvent.parse_status != "ignored",
             func.coalesce(PromoEvent.starts_at, PromoEvent.created_at) <= now,
             PromoEvent.expires_at >= now,
         )
