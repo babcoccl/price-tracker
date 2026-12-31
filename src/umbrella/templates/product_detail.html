@@ -48,7 +48,7 @@
         {% set obs = row.observation %}
         <tr>
           <td><a href="{{ row.listing.url }}" target="_blank" rel="noopener">{{ row.retailer.name }}</a></td>
-          <td>{{ row.listing.pack_qty }} {{ row.listing.pack_unit }}</td>
+          <td>{{ (obs.pack_qty ~ ' ' ~ obs.pack_unit) if obs else (row.listing.pack_qty ~ ' ' ~ row.listing.pack_unit) }}</td>
           <td>{{ '$' ~ obs.raw_price if obs else '—' }}</td>
           <td>{{ ('$' ~ obs.shipping_cost ~ ' / $' ~ obs.tax_cost) if obs else '—' }}</td>
           <td>{{ '$' ~ obs.landed_price if obs else '—' }}</td>

@@ -455,3 +455,30 @@ async def test_unrelated_listing_patch_allowed_when_stored_url_is_legacy_mismatc
         f"/api/listings/{seeded_listing['listing_id']}", json={"pack_qty": "85"}
     )
     assert changed_retailer_url.status_code == 200
+
+
+async def test_unlinked_manual_receipt_feeds_current_price_and_comparison(
+    client, seeded_listing
+):
+    response = await client.post(
+        f"/api/products/{seeded_listing['product_id']}/observations/manual",
+        json={
+            "retailer_id": seeded_listing["retailer_id"],
+            "raw_price": "12.99",
+            "pack_qty": "100",
+            "pack_unit": "count",
+        },
+    )
+    assert response.status_code == 201
+
+    score = await client.get(f"/api/products/{seeded_listing['product_id']}/score")
+    assert score.status_code == 200
+    body = score.json()
+    assert body["best_listing_id"] is None
+    assert body["retailer_name"] == "Target"
+    assert body["effective_unit_price"] is not None
+
+    detail = await client.get(f"/products/{seeded_listing['product_id']}")
+    assert detail.status_code == 200
+    assert "$12.99" in detail.text
+    assert "100" in detail.text and "count" in detail.text

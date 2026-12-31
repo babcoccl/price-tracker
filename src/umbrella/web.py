@@ -351,6 +351,18 @@ async def listing_rows(session, product_id: int):
             .order_by(PriceObservation.observed_at.desc(), PriceObservation.id.desc())
             .limit(1)
         )
+        if observation is None:
+            observation = await session.scalar(
+                select(PriceObservation)
+                .where(
+                    PriceObservation.canonical_product_id == product_id,
+                    PriceObservation.retailer_id == retailer.id,
+                    PriceObservation.listing_id.is_(None),
+                    PriceObservation.price_type == "manual_receipt",
+                )
+                .order_by(PriceObservation.observed_at.desc(), PriceObservation.id.desc())
+                .limit(1)
+            )
         rows.append({"listing": listing, "retailer": retailer, "observation": observation})
     return rows
 
