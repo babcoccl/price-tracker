@@ -197,3 +197,28 @@ async def test_ignored_sitewide_promo_is_omitted_from_digest(db_session):
 
     assert len(result.payload.deals) == 1
     assert result.payload.sitewide_promos == []
+
+
+@pytest.mark.asyncio
+async def test_manual_receipt_does_not_suppress_instant_listing_alert(db_session):
+    from umbrella.schemas.core import ManualObservationCreate
+    from umbrella.services.household import create_manual_observation
+
+    _, product, listing = await seed_product(db_session, target=Decimal("0.25"))
+    retailer = await db_session.get(Retailer, listing.retailer_id)
+    await add_observation(db_session, product, listing, retailer, unit_price="0.20")
+    await create_manual_observation(
+        db_session,
+        product.id,
+        ManualObservationCreate(
+            retailer_id=retailer.id,
+            raw_price=Decimal("1.00"),
+            pack_qty=Decimal("100"),
+            pack_unit="count",
+        ),
+    )
+    await db_session.commit()
+    notifier = RecordingNotifier()
+
+    assert await maybe_send_instant_alert(db_session, notifier, product.id) is True
+    assert len(notifier.messages) == 1

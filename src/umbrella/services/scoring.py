@@ -359,6 +359,7 @@ async def score_product(
     *,
     history_days: int = 90,
     include_history: bool = True,
+    include_manual_current: bool = True,
     now: datetime | None = None,
 ) -> ProductScore | None:
     now = aware(now or utcnow())
@@ -369,10 +370,9 @@ async def score_product(
     median_value = await median_90d(session, product_id, now)
     prices_180d = await baseline_prices(session, product_id, 180, now)
     prices_90d = await baseline_prices(session, product_id, 90, now)
-    current_rows = [
-        *await latest_listing_rows(session, product_id),
-        *await latest_manual_receipt_rows(session, product_id),
-    ]
+    current_rows = await latest_listing_rows(session, product_id)
+    if include_manual_current:
+        current_rows.extend(await latest_manual_receipt_rows(session, product_id))
 
     best: dict[str, Any] | None = None
     for observation, listing, retailer in current_rows:
