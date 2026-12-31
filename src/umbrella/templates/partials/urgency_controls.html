@@ -6,6 +6,6 @@
   <button class="text-button" type="submit">Mark {{ urgency_labels[next] }}</button>
 </form>
 </div>
-{% if need_soon_count is not none %}
+{% if need_soon_count is defined and need_soon_count is not none %}
 <strong id="need-soon-count" hx-swap-oob="true">{{ need_soon_count }}</strong>
 {% endif %}

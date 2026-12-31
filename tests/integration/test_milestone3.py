@@ -501,3 +501,9 @@ async def test_final_inline_rejection_renders_queue_empty_state(client, seeded_l
     )
     assert response.status_code == 200
     assert "Queue is clear" in response.text
+
+
+async def test_filtered_deal_cards_do_not_include_blank_oob_count(client, seeded_listing):
+    response = await client.get("/partials/deals")
+    assert response.status_code == 200
+    assert "hx-swap-oob" not in response.text
