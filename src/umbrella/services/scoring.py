@@ -205,6 +205,7 @@ async def latest_listing_rows(
         .join(Retailer, TrackedListing.retailer_id == Retailer.id)
         .where(
             PriceObservation.canonical_product_id == product_id,
+            TrackedListing.canonical_product_id == product_id,
             TrackedListing.active.is_(True),
         )
         .order_by(
@@ -238,6 +239,7 @@ async def detect_shrinkflation(session: AsyncSession, product_id: int) -> bool:
         .join(TrackedListing, PriceObservation.listing_id == TrackedListing.id)
         .where(
             PriceObservation.canonical_product_id == product_id,
+            TrackedListing.canonical_product_id == product_id,
             TrackedListing.active.is_(True),
         )
         .order_by(

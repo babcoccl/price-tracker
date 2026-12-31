@@ -398,3 +398,21 @@ async def test_zero_median_does_not_crash_scoring(db_session):
     assert score.verdict == "normal"
     assert score.median_90d == Decimal("0.0000")
     assert score.percent_below_median_90d is None
+
+
+@pytest.mark.asyncio
+async def test_moved_listing_does_not_remain_current_offer_on_old_product(db_session):
+    retailer, old_product, listing = await seed_product(db_session)
+    await add_observation(db_session, old_product, listing, retailer, unit_price="0.20")
+    new_product = CanonicalProduct(name="Paper towels", base_unit="count", category="paper")
+    db_session.add(new_product)
+    await db_session.flush()
+    listing.canonical_product_id = new_product.id
+    await db_session.flush()
+    await add_observation(db_session, new_product, listing, retailer, unit_price="0.22")
+
+    old_score = await score_product(db_session, old_product.id)
+    new_score = await score_product(db_session, new_product.id)
+
+    assert old_score.best_listing_id is None
+    assert new_score.best_listing_id == listing.id
