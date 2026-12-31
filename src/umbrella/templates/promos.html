@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Promos · Umbrella{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Watched retailers</p>
+    <h1>Promo feed</h1>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="section-heading">
+    <div><h2>Active and upcoming promos</h2><p>Virtual stacking uses these discounts without polluting price history.</p></div>
+  </div>
+  {% if promo_groups %}
+  {% for group, rows in promo_groups.items() %}
+  <h2 class="retailer-group">{{ group }}</h2>
+  <div class="timeline">
+    {% for promo, retailer in rows %}
+    <article class="timeline-item">
+      <div class="timeline-date">
+        {% if promo.expires_at %}
+          <strong>{{ promo.expires_at.strftime('%b %-d') if promo.expires_at else '' }}</strong>
+          <span>expires</span>
+        {% else %}
+          <strong>Open</strong><span>ended</span>
+        {% endif %}
+      </div>
+      <div class="timeline-body">
+        <div class="card-topline">
+          <span class="category">{{ retailer.name if retailer else 'All retailers' }}</span>
+          {% if promo.scope_type %}<span class="pill neutral">{{ promo.scope_type }}</span>{% endif %}
+        </div>
+        <h3>{{ promo.raw_title }}</h3>
+        <p>
+          {% if promo.discount_type %}{{ promo.discount_type.replace('_', ' ') }}{% endif %}
+          {% if promo.discount_value is not none %} · {{ promo.discount_value }}{% endif %}
+          {% if promo.min_spend is not none %} · min ${{ promo.min_spend }}{% endif %}
+          {% if promo.scope_keywords %} · {{ promo.scope_keywords|join(', ') }}{% endif %}
+        </p>
+        <div class="promo-actions">
+          {% if promo.promo_code %}
+          <button class="copy-code" type="button" data-code="{{ promo.promo_code }}">{{ promo.promo_code }} · tap to copy</button>
+          {% endif %}
+          <form method="post" action="/ui/promos/{{ promo.id }}/delete">
+            <button class="text-danger" type="submit">Expire / delete</button>
+          </form>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="empty-state compact"><h2>No active promos</h2><p>Log one below when a retailer sale starts.</p></div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="section-heading"><div><h2>Quick-add promo</h2><p>Manual sales are available to scoring immediately.</p></div></div>
+  <form method="post" action="/ui/promos" class="form-grid">
+    <label>Retailer
+      <select name="retailer_id">
+        <option value="">All / unknown</option>
+        {% for retailer in retailers %}<option value="{{ retailer.id }}">{{ retailer.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Title <input name="raw_title" placeholder="20% off household essentials" required></label>
+    <label>Discount type
+      <select name="discount_type">
+        <option value="percent_off">Percent off</option><option value="fixed_off">Fixed off</option>
+        <option value="threshold_off">Threshold off</option><option value="bogo">BOGO</option><option value="other">Other</option>
+      </select>
+    </label>
+    <label>Discount value <input name="discount_value" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <label>Minimum spend <input name="min_spend" type="number" min="0" step="0.01" inputmode="decimal"></label>
+    <label>Scope
+      <select name="scope_type"><option value="sitewide">Sitewide</option><option value="category">Category</option><option value="brand">Brand</option><option value="specific_product">Specific product</option></select>
+    </label>
+    <label>Scope keywords <input name="scope_keywords" placeholder="paper goods, Tide"></label>
+    <label>Promo code <input name="promo_code" placeholder="SAVE20"></label>
+    <label>Starts <input name="starts_at" type="datetime-local"></label>
+    <label>Expires <input name="expires_at" type="datetime-local"></label>
+    <label class="wide">Notes <input name="raw_body" placeholder="Coupon details or exclusions"></label>
+    <button class="button" type="submit">Add promo</button>
+  </form>
+</section>
+
+<section class="panel" id="retailers">
+  <div class="section-heading"><div><h2>Watched retailers</h2><p>Shipping, tax, membership, and promo-watch settings used in landed-cost math.</p></div></div>
+  {% if retailers %}
+  <div class="retailer-list">
+    {% for retailer in retailers %}
+    <details class="retailer-card">
+      <summary>
+        <span><strong>{{ retailer.name }}</strong><small>{{ retailer.domain }}</small></span>
+        <span class="pills-inline">
+          {% if retailer.membership_active %}<span class="pill good">Member</span>{% endif %}
+          {% if retailer.watch_storewide_promos %}<span class="pill neutral">Watching promos</span>{% endif %}
+        </span>
+      </summary>
+      <form method="post" action="/ui/retailers/{{ retailer.id }}" class="form-grid compact-form">
+        <label>Name <input name="name" value="{{ retailer.name }}" required></label>
+        <label>Domain <input name="domain" value="{{ retailer.domain }}" required></label>
+        <label>Free ship threshold <input name="shipping_threshold" type="number" step="0.01" value="{{ retailer.shipping_threshold or '' }}"></label>
+        <label>Flat shipping <input name="flat_shipping" type="number" step="0.01" value="{{ retailer.flat_shipping }}"></label>
+        <label>Tax rate <input name="estimated_tax_rate" type="number" step="0.0001" value="{{ retailer.estimated_tax_rate }}"></label>
+        <label>Sender domains <input name="sender_domains" value="{{ retailer.sender_domains|join(', ') }}"></label>
+        <label>Slickdeals aliases <input name="slickdeals_aliases" value="{{ retailer.slickdeals_aliases|join(', ') }}"></label>
+        <label class="check"><input type="checkbox" name="membership_active" {{ 'checked' if retailer.membership_active }}> Membership active</label>
+        <label class="check"><input type="checkbox" name="watch_storewide_promos" {{ 'checked' if retailer.watch_storewide_promos }}> Watch storewide promos</label>
+        <button class="button secondary" type="submit">Save retailer</button>
+      </form>
+    </details>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <details class="subpanel">
+    <summary>Add retailer</summary>
+    <form method="post" action="/ui/retailers" class="form-grid">
+      <label>Name <input name="name" required></label>
+      <label>Domain <input name="domain" placeholder="target.com" required></label>
+      <label>Free ship threshold <input name="shipping_threshold" type="number" step="0.01"></label>
+      <label>Flat shipping <input name="flat_shipping" type="number" step="0.01" value="0"></label>
+      <label>Tax rate <input name="estimated_tax_rate" type="number" step="0.0001" value="0"></label>
+      <label>Sender domains <input name="sender_domains" placeholder="target.com, emails.target.com"></label>
+      <label>Slickdeals aliases <input name="slickdeals_aliases" placeholder="Target"></label>
+      <label class="check"><input type="checkbox" name="membership_active"> Membership active</label>
+      <label class="check"><input type="checkbox" name="watch_storewide_promos" checked> Watch storewide promos</label>
+      <button class="button" type="submit">Add retailer</button>
+    </form>
+  </details>
+</section>
+
+<script>
+document.querySelectorAll('.copy-code').forEach(button => button.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(button.dataset.code);
+    button.textContent = 'Copied ' + button.dataset.code;
+  } catch {
+    button.textContent = button.dataset.code;
+  }
+}));
+</script>
+{% endblock %}

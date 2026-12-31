@@ -5,11 +5,13 @@ from contextlib import asynccontextmanager
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from umbrella.adapters.notifier import build_notifier
 from umbrella.adapters.pricebuddy import PriceBuddyClient
 from umbrella.api.crud import router as crud_router
 from umbrella.api.hooks import router as hooks_router
+from umbrella.api.household import router as household_router
 from umbrella.api.scoring import router as scoring_router
 from umbrella.api.system import router as system_router
 from umbrella.config import get_settings
@@ -17,6 +19,8 @@ from umbrella.db.session import AsyncSessionLocal
 from umbrella.logging_config import configure_logging
 from umbrella.services.alerts import send_household_digest
 from umbrella.services.sync import sync_all_listings
+from umbrella.web import BASE_DIR
+from umbrella.web import router as web_router
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -79,6 +83,9 @@ def create_app() -> FastAPI:
     app.include_router(crud_router)
     app.include_router(hooks_router)
     app.include_router(scoring_router)
+    app.include_router(household_router)
+    app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    app.include_router(web_router)
     return app
 
 

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Settings · Umbrella{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">System</p>
+    <h1>Settings and controls</h1>
+  </div>
+</section>
+
+<section class="status-grid" aria-label="System status">
+  <article class="status-card {{ 'ok' if db_connected else 'bad' }}">
+    <span>Database</span><strong>{{ 'Connected' if db_connected else 'Unavailable' }}</strong>
+  </article>
+  <article class="status-card {{ 'ok' if pricebuddy_reachable else ('warn' if pricebuddy_configured else 'bad') }}">
+    <span>PriceBuddy</span>
+    <strong>{{ 'Reachable' if pricebuddy_reachable else ('Configured' if pricebuddy_configured else 'Not configured') }}</strong>
+  </article>
+  <article class="status-card {{ 'ok' if ntfy_configured else 'warn' }}">
+    <span>ntfy</span><strong>{{ 'Configured' if ntfy_configured else 'Not configured' }}</strong>
+  </article>
+  <article class="status-card">
+    <span>Last sync</span><strong>{{ last_sync.strftime('%b %d %H:%M') if last_sync else 'Never' }}</strong>
+  </article>
+</section>
+
+<section class="panel narrow">
+  <div class="section-heading"><div><h2>Actions</h2><p>Run household maintenance jobs without leaving the app.</p></div></div>
+  <div class="action-list">
+    <form hx-post="/ui/actions/sync" hx-target="#action-result" hx-swap="innerHTML">
+      <button class="button large" type="submit">Run PriceBuddy Sync Now</button>
+      <p>Reconcile active listings and record fresh price observations.</p>
+    </form>
+    <form hx-post="/ui/actions/test-notification" hx-target="#action-result" hx-swap="innerHTML">
+      <button class="button secondary large" type="submit">Send Test Notification</button>
+      <p>Verify the configured notification channel.</p>
+    </form>
+    <form hx-post="/ui/actions/digest-preview" hx-target="#action-result" hx-swap="innerHTML">
+      <button class="button secondary large" type="submit">Preview Daily Digest</button>
+      <p>Render the digest exactly as the household will see it.</p>
+    </form>
+  </div>
+  <div id="action-result" class="action-result"><p class="muted">Action results appear here.</p></div>
+</section>
+{% endblock %}

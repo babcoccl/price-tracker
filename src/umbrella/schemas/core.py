@@ -261,6 +261,63 @@ class DealSummary(BaseModel):
     shrinkflation_detected: bool
 
 
+class ManualObservationCreate(BaseModel):
+    retailer_id: int
+    raw_price: Decimal = Field(gt=0)
+    pack_qty: Decimal = Field(gt=0)
+    pack_unit: str
+    listing_id: int | None = None
+    note: str | None = None
+    in_stock: bool = True
+
+
+class ManualObservationRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    observed_at: datetime
+    canonical_product_id: int
+    listing_id: int | None
+    retailer_id: int
+    raw_price: Decimal
+    pack_qty: Decimal
+    pack_unit: str
+    base_unit_qty: Decimal
+    shipping_cost: Decimal
+    tax_cost: Decimal
+    landed_price: Decimal
+    effective_unit_price: Decimal
+    price_type: str
+    in_stock: bool
+    source: str
+    metadata_json: dict
+
+
+class ApprovalQueueCreate(BaseModel):
+    item_type: str
+    canonical_product_id: int | None = None
+    retailer_id: int | None = None
+    payload_json: dict = Field(default_factory=dict)
+
+
+class ApprovalQueueRead(ApprovalQueueCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    status: str
+    created_at: datetime
+    resolved_at: datetime | None
+
+
+class ApprovalOverride(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    canonical_product_id: int | None = None
+    retailer_id: int | None = None
+    pack_qty: Decimal | None = None
+    pack_unit: str | None = None
+
+
 class NotificationDelivery(BaseModel):
     sent: bool
     channel: str

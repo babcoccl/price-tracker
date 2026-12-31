@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Quick Add · Umbrella{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Quick add</p>
+    <h1>Add a household staple</h1>
+  </div>
+</section>
+
+<section class="panel narrow">
+  <form method="post" action="/ui/products/quick-add" class="form-grid single">
+    <label>Product name <input name="name" placeholder="Detergent pods" autocomplete="off" required></label>
+    <label>Category <input name="category" placeholder="household" value="general"></label>
+    <label>Base unit
+      <select name="base_unit" required>
+        <option value="count">count</option><option value="oz">oz</option><option value="lb">lb</option>
+        <option value="g">g</option><option value="fl_oz">fl_oz</option><option value="ml">ml</option><option value="sheet">sheet</option>
+      </select>
+    </label>
+    <label>Target unit price <input name="target_unit_price" type="number" min="0" step="0.0001" inputmode="decimal" placeholder="0.18"></label>
+    <label>Restock urgency
+      <select name="restock_urgency"><option value="need_soon">Need Soon</option><option value="watch" selected>Watch</option><option value="stocked">Stocked</option></select>
+    </label>
+    <label>Brand keywords <input name="brand_keywords" placeholder="Tide, Cascade, Kirkland"></label>
+    <label>Notes <input name="notes" placeholder="Preferred scent, size, or household notes"></label>
+
+    <fieldset>
+      <legend>First tracked listing <span>(optional)</span></legend>
+      <label>Retailer
+        <select name="retailer_id">
+          {% for retailer in retailers %}<option value="{{ retailer.id }}">{{ retailer.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Store URL <input name="url" type="url" placeholder="https://"></label>
+      <label>Pack qty <input name="pack_qty" type="number" min="0" step="0.0001" inputmode="decimal"></label>
+      <label>Pack unit <input name="pack_unit" placeholder="count, oz, fl_oz"></label>
+    </fieldset>
+
+    <button class="button large" type="submit">Save staple</button>
+  </form>
+  {% if not retailers %}<p class="notice warning">Add a retailer on the Promos page before attaching store URLs.</p>{% endif %}
+</section>
+{% endblock %}

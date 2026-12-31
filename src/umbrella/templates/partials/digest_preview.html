@@ -1,0 +1,17 @@
+<div class="digest-preview">
+  <h3>Daily digest preview</h3>
+  <p class="muted">Generated {{ digest.generated_at.strftime('%b %d, %Y %H:%M') }}</p>
+  {% if digest.deals %}
+  <ul>
+    {% for deal in digest.deals %}
+    <li><strong>{{ deal.product_name }}</strong> — {{ verdict_labels[deal.verdict] }}{% if deal.effective_unit_price is not none %} at ${{ deal.virtual_stacked_unit_price or deal.effective_unit_price }}/unit{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No stock-up or good-buy deals today.</p>
+  {% endif %}
+  {% if digest.sitewide_promos %}
+  <h4>Sitewide promos</h4>
+  <ul>{% for promo in digest.sitewide_promos %}<li>{{ promo.raw_title }}{% if promo.promo_code %} · {{ promo.promo_code }}{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
