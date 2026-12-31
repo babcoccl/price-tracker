@@ -18,6 +18,10 @@ from umbrella.services.scoring import aware, score_active_products, score_produc
 VERDICT_PRIORITY = {"stock_up": 0, "good_buy": 1, "normal": 2, "fake_sale": 3}
 
 
+def current_unit_price(virtual: Decimal | None, effective: Decimal | None) -> Decimal | None:
+    return virtual if virtual is not None else effective
+
+
 def score_to_summary(score: ProductScore) -> DealSummary:
     return DealSummary(
         canonical_product_id=score.canonical_product_id,
@@ -50,7 +54,9 @@ def percent_text(value: Decimal | None) -> str:
 
 
 def instant_alert_content(score: ProductScore) -> tuple[str, str]:
-    current = score.virtual_stacked_unit_price or score.effective_unit_price
+    current = current_unit_price(
+        score.virtual_stacked_unit_price, score.effective_unit_price
+    )
     title = f"Stock up: {score.product_name}"
     promo = ""
     if score.applied_promo:
@@ -99,7 +105,9 @@ async def maybe_send_instant_alert(
     if score is None or score.verdict != "stock_up" or score.best_listing_id is None:
         return False
 
-    current = score.virtual_stacked_unit_price or score.effective_unit_price
+    current = current_unit_price(
+        score.virtual_stacked_unit_price, score.effective_unit_price
+    )
     if current is None:
         return False
     dedupe_key = f"stock_up:{score.canonical_product_id}:{score.best_listing_id}"
@@ -202,7 +210,9 @@ def digest_text(payload: DigestPayload) -> tuple[str, str]:
     title = f"Household deals digest: {len(payload.deals)} deals"
     lines = []
     for deal in payload.deals:
-        current = deal.virtual_stacked_unit_price or deal.effective_unit_price
+        current = current_unit_price(
+            deal.virtual_stacked_unit_price, deal.effective_unit_price
+        )
         promo = ""
         if deal.applied_promo and deal.applied_promo.promo_code:
             promo = f" · code {deal.applied_promo.promo_code}"

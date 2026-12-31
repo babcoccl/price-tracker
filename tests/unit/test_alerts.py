@@ -157,3 +157,26 @@ async def test_cooldown_ignores_notifications_older_than_24_hours(db_session):
 
     assert await maybe_send_instant_alert(db_session, notifier, product.id) is True
     assert len(notifier.messages) == 2
+
+
+@pytest.mark.asyncio
+async def test_free_virtual_price_is_used_for_cooldown_and_alert_body(db_session):
+    _, product, listing = await seed_product(db_session, target=Decimal("0.25"))
+    retailer = await db_session.get(Retailer, listing.retailer_id)
+    await add_observation(db_session, product, listing, retailer, unit_price="0.20")
+    await db_session.commit()
+    notifier = RecordingNotifier()
+    assert await maybe_send_instant_alert(db_session, notifier, product.id) is True
+
+    await add_promo(
+        db_session,
+        retailer,
+        raw_title="Free with coupon",
+        discount_type="percent_off",
+        discount_value=Decimal("100"),
+    )
+    await db_session.commit()
+
+    assert await maybe_send_instant_alert(db_session, notifier, product.id) is True
+    assert len(notifier.messages) == 2
+    assert "$0.0000/unit" in notifier.messages[1]["body"]
