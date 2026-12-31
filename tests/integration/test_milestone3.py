@@ -508,3 +508,22 @@ async def test_filtered_deal_cards_do_not_include_blank_oob_count(client, seeded
     response = await client.get("/partials/deals")
     assert response.status_code == 200
     assert "hx-swap-oob" not in response.text
+
+
+async def test_out_of_stock_receipt_remains_visible_in_comparison(client, seeded_listing):
+    response = await client.post(
+        f"/api/products/{seeded_listing['product_id']}/observations/manual",
+        json={
+            "retailer_id": seeded_listing["retailer_id"],
+            "raw_price": "12.99",
+            "pack_qty": "100",
+            "pack_unit": "count",
+            "in_stock": False,
+        },
+    )
+    assert response.status_code == 201
+
+    detail = await client.get(f"/products/{seeded_listing['product_id']}")
+    assert detail.status_code == 200
+    assert "Receipt" in detail.text
+    assert "Out" in detail.text

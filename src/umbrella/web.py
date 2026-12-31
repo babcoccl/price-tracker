@@ -366,7 +366,8 @@ async def listing_rows(session, product_id: int):
             .limit(1)
         )
         rows.append({"listing": listing, "retailer": retailer, "observation": observation})
-    for observation, _listing, retailer in await latest_manual_receipt_rows(session, product_id):
+    manual_rows = await latest_manual_receipt_rows(session, product_id, in_stock_only=False)
+    for observation, _listing, retailer in manual_rows:
         rows.append({"listing": None, "retailer": retailer, "observation": observation})
     return rows
 

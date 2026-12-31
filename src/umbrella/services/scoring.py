@@ -235,7 +235,7 @@ async def latest_listing_rows(
 
 
 async def latest_manual_receipt_rows(
-    session: AsyncSession, product_id: int
+    session: AsyncSession, product_id: int, *, in_stock_only: bool = True
 ) -> list[tuple[PriceObservation, None, Retailer]]:
     stmt = (
         select(PriceObservation, Retailer)
@@ -254,7 +254,7 @@ async def latest_manual_receipt_rows(
     result = await session.execute(stmt)
     latest: dict[int, tuple[PriceObservation, None, Retailer]] = {}
     for observation, retailer in result.all():
-        if retailer.id not in latest and observation.in_stock:
+        if retailer.id not in latest and (observation.in_stock or not in_stock_only):
             latest[retailer.id] = (observation, None, retailer)
     return list(latest.values())
 
