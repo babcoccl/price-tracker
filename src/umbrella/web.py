@@ -242,7 +242,11 @@ async def update_urgency(product_id: int, request: Request, session: SessionDep)
         raise HTTPException(422, "Invalid restock urgency")
     product.restock_urgency = urgency
     await commit_or_409(session)
-    return HTMLResponse(f"<span class='pill urgency-{urgency}'>{URGENCY_LABELS[urgency]}</span>")
+    return template(
+        request,
+        "partials/urgency_controls.html",
+        {"product_id": product_id, "restock_urgency": urgency},
+    )
 
 
 async def listing_rows(session, product_id: int):

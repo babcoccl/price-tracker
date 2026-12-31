@@ -44,13 +44,10 @@
       {% if deal.shrinkflation_detected %}<span class="pill danger">Shrinkflation</span>{% endif %}
     </div>
 
-    <div class="card-actions">
-      <span id="urgency-{{ deal.canonical_product_id }}" class="pill urgency-{{ deal.restock_urgency }}">{{ urgency_labels[deal.restock_urgency] }}</span>
-      {% set next = 'watch' if deal.restock_urgency == 'need_soon' else ('stocked' if deal.restock_urgency == 'watch' else 'need_soon') %}
-      <form hx-patch="/ui/products/{{ deal.canonical_product_id }}/urgency" hx-target="#urgency-{{ deal.canonical_product_id }}" hx-swap="outerHTML">
-        <input type="hidden" name="restock_urgency" value="{{ next }}">
-        <button class="text-button" type="submit">Mark {{ urgency_labels[next] }}</button>
-      </form>
+    <div class="card-actions" id="urgency-controls-{{ deal.canonical_product_id }}">
+      {% set product_id = deal.canonical_product_id %}
+      {% set restock_urgency = deal.restock_urgency %}
+      {% include "partials/urgency_controls.html" %}
     </div>
   </article>
   {% endfor %}
