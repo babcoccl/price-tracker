@@ -324,3 +324,28 @@ async def test_manual_receipt_rejects_listing_from_another_retailer(
     )
     assert response.status_code == 422
     assert "does not match" in response.text
+
+
+async def test_preview_url_restricts_destinations_to_watched_public_retailers(
+    client, seeded_listing
+):
+    allowed = await client.get(
+        "/ui/preview-url",
+        params={"url": "https://www.target.com/p/example"},
+    )
+    assert allowed.status_code == 200
+    assert "Metadata" in allowed.text or "Price:" in allowed.text
+
+    private = await client.get(
+        "/ui/preview-url",
+        params={"url": "http://127.0.0.1:8000/admin"},
+    )
+    assert private.status_code == 200
+    assert "watched retailer domain" in private.text
+
+    unrelated = await client.get(
+        "/ui/preview-url",
+        params={"url": "https://evil.example/product"},
+    )
+    assert unrelated.status_code == 200
+    assert "watched retailer domain" in unrelated.text

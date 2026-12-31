@@ -1,4 +1,5 @@
 import asyncio
+import ipaddress
 import json
 import logging
 from datetime import UTC, datetime
@@ -6,6 +7,7 @@ from decimal import Decimal, InvalidOperation
 from html import escape
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
@@ -40,6 +42,7 @@ from umbrella.services.household import (
 )
 from umbrella.services.scoring import score_active_products, score_product
 from umbrella.services.sync import sync_all_listings
+from umbrella.services.urls import validate_store_url
 
 logger = logging.getLogger(__name__)
 
@@ -365,8 +368,38 @@ async def add_listing_form(product_id: int, request: Request, session: SessionDe
     return redirect(f"/products/{product_id}#listings")
 
 
+def hostname_matches(domain: str, hostname: str) -> bool:
+    expected = domain.strip().lower().rstrip(".")
+    candidate = hostname.strip().lower().rstrip(".")
+    return candidate == expected or candidate.endswith(f".{expected}")
+
+
+async def preview_destination_allowed(session, url: str) -> bool:
+    try:
+        validate_store_url(url)
+        parsed = urlparse(url.strip())
+        port = parsed.port
+    except ValueError:
+        return False
+    if port not in (None, 80, 443) or parsed.hostname is None:
+        return False
+    try:
+        if not ipaddress.ip_address(parsed.hostname).is_global:
+            return False
+    except ValueError:
+        pass
+    result = await session.execute(select(Retailer.domain))
+    return any(hostname_matches(domain, parsed.hostname) for domain in result.scalars())
+
+
 @router.get("/ui/preview-url", response_class=HTMLResponse)
-async def preview_url(request: Request, url: str, client: PriceBuddyDep):
+async def preview_url(request: Request, url: str, session: SessionDep, client: PriceBuddyDep):
+    if not await preview_destination_allowed(session, url):
+        body = (
+            "<strong>Preview unavailable</strong>"
+            "<span>Use a public http(s) URL from a watched retailer domain.</span>"
+        )
+        return template(request, "partials/preview.html", {"preview_html": body})
     try:
         metadata = await client.preview_meta_extraction(url)
         title = metadata.get("title") or metadata.get("name") or "Metadata available"
