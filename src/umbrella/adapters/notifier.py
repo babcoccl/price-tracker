@@ -1,3 +1,4 @@
+from email.header import Header
 from typing import Protocol
 
 import httpx
@@ -18,6 +19,14 @@ class Notifier(Protocol):
         click_url: str | None = None,
     ) -> bool:
         """Deliver an alert; return True only when a real notification was accepted."""
+
+
+def ascii_header_value(value: str) -> str:
+    try:
+        value.encode("ascii")
+        return value
+    except UnicodeEncodeError:
+        return Header(value, "utf-8").encode()
 
 
 class NoOpNotifier:
@@ -57,7 +66,7 @@ class NtfyNotifier:
         if self.token and not self.url.lower().startswith("https://"):
             raise ValueError("NTFY_TOKEN requires an HTTPS NTFY_URL")
         headers = {
-            "Title": title,
+            "Title": ascii_header_value(title),
             "Priority": priority,
         }
         if tags:

@@ -70,3 +70,18 @@ async def test_ntfy_notifier_refuses_cleartext_bearer_token():
     with pytest.raises(ValueError, match="HTTPS"):
         await notifier.send("Title", "Body")
     assert requests == []
+
+
+async def test_ntfy_notifier_rfc2047_encodes_non_ascii_titles():
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200)
+
+    notifier = NtfyNotifier(
+        "https://ntfy.test/private-topic", transport=httpx.MockTransport(handler)
+    )
+
+    assert await notifier.send("Café pods", "Body") is True
+    assert requests[0].headers["title"] == "=?utf-8?q?Caf=C3=A9_pods?="
