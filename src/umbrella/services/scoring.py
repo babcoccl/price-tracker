@@ -313,9 +313,13 @@ def verdict_for(
     ):
         return "fake_sale"
     if median_value is not None and count_90d >= 3:
-        percent_below = (median_value - current_unit_price) * HUNDRED / median_value
+        percent_below = None
+        if median_value > 0:
+            percent_below = (median_value - current_unit_price) * HUNDRED / median_value
         if (percentile is not None and percentile <= Decimal("25.0")) or (
-            percent_below >= Decimal("10.0") and percent_below < Decimal("15.0")
+            percent_below is not None
+            and percent_below >= Decimal("10.0")
+            and percent_below < Decimal("15.0")
         ):
             return "good_buy"
     return "normal"

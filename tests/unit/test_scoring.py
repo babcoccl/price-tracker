@@ -383,3 +383,18 @@ async def test_member_only_current_price_requires_active_membership(db_session):
     available = await score_product(db_session, product.id)
     assert available.best_listing_id == listing.id
     assert available.verdict == "stock_up"
+
+
+@pytest.mark.asyncio
+async def test_zero_median_does_not_crash_scoring(db_session):
+    retailer, product, listing = await seed_product(db_session)
+    for days_ago in (2, 1, 0):
+        await add_observation(
+            db_session, product, listing, retailer, unit_price="0.00", days_ago=days_ago
+        )
+
+    score = await score_product(db_session, product.id)
+
+    assert score.verdict == "normal"
+    assert score.median_90d == Decimal("0.0000")
+    assert score.percent_below_median_90d is None
