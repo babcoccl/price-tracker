@@ -50,7 +50,11 @@ from umbrella.services.household import (
     get_approval_or_404,
     reject_queue_item,
 )
-from umbrella.services.scoring import score_active_products, score_product
+from umbrella.services.scoring import (
+    latest_manual_receipt_rows,
+    score_active_products,
+    score_product,
+)
 from umbrella.services.sync import sync_all_listings
 from umbrella.services.urls import hostname_matches, validate_store_url
 
@@ -361,19 +365,9 @@ async def listing_rows(session, product_id: int):
             .order_by(PriceObservation.observed_at.desc(), PriceObservation.id.desc())
             .limit(1)
         )
-        if observation is None:
-            observation = await session.scalar(
-                select(PriceObservation)
-                .where(
-                    PriceObservation.canonical_product_id == product_id,
-                    PriceObservation.retailer_id == retailer.id,
-                    PriceObservation.listing_id.is_(None),
-                    PriceObservation.price_type == "manual_receipt",
-                )
-                .order_by(PriceObservation.observed_at.desc(), PriceObservation.id.desc())
-                .limit(1)
-            )
         rows.append({"listing": listing, "retailer": retailer, "observation": observation})
+    for observation, _listing, retailer in await latest_manual_receipt_rows(session, product_id):
+        rows.append({"listing": None, "retailer": retailer, "observation": observation})
     return rows
 
 

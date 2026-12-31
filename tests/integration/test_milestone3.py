@@ -484,6 +484,7 @@ async def test_unlinked_manual_receipt_feeds_current_price_and_comparison(
     assert detail.status_code == 200
     assert "$12.99" in detail.text
     assert "100" in detail.text and "count" in detail.text
+    assert "Receipt" in detail.text
 
 
 async def test_final_inline_rejection_renders_queue_empty_state(client, seeded_listing):
