@@ -482,3 +482,20 @@ async def test_unlinked_manual_receipt_feeds_current_price_and_comparison(
     assert detail.status_code == 200
     assert "$12.99" in detail.text
     assert "100" in detail.text and "count" in detail.text
+
+
+async def test_final_inline_rejection_renders_queue_empty_state(client, seeded_listing):
+    create = await client.post(
+        "/api/approvals",
+        json={
+            "item_type": "low_confidence_promo",
+            "retailer_id": seeded_listing["retailer_id"],
+            "payload_json": {"raw_title": "Reject me"},
+        },
+    )
+    response = await client.post(
+        f"/ui/approvals/{create.json()['id']}/reject",
+        headers={"HX-Request": "true"},
+    )
+    assert response.status_code == 200
+    assert "Queue is clear" in response.text

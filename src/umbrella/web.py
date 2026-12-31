@@ -648,8 +648,7 @@ async def update_retailer_form(retailer_id: int, request: Request, session: Sess
     return redirect("/promos#retailers")
 
 
-@router.get("/approvals", response_class=HTMLResponse)
-async def approvals_page(request: Request, session: SessionDep):
+async def approval_page_context(session):
     result = await session.execute(
         select(ApprovalQueueItem, CanonicalProduct, Retailer)
         .outerjoin(CanonicalProduct, ApprovalQueueItem.canonical_product_id == CanonicalProduct.id)
@@ -662,11 +661,12 @@ async def approvals_page(request: Request, session: SessionDep):
             await session.execute(select(CanonicalProduct).order_by(CanonicalProduct.name))
         ).scalars()
     )
-    return template(
-        request,
-        "approvals.html",
-        {"items": result.all(), "products": products},
-    )
+    return {"items": result.all(), "products": products}
+
+
+@router.get("/approvals", response_class=HTMLResponse)
+async def approvals_page(request: Request, session: SessionDep):
+    return template(request, "approvals.html", await approval_page_context(session))
 
 
 @router.post("/ui/approvals/{approval_id}/approve")
@@ -692,7 +692,9 @@ async def approve_form(
     await approve_queue_item(session, item, overrides, pricebuddy_if_configured(settings, client))
     await commit_or_409(session)
     if request.headers.get("HX-Request"):
-        return HTMLResponse("")
+        return template(
+            request, "partials/approval_items.html", await approval_page_context(session)
+        )
     return redirect("/approvals")
 
 
@@ -702,7 +704,9 @@ async def reject_form(approval_id: int, request: Request, session: SessionDep):
     await reject_queue_item(session, item)
     await commit_or_409(session)
     if request.headers.get("HX-Request"):
-        return HTMLResponse("")
+        return template(
+            request, "partials/approval_items.html", await approval_page_context(session)
+        )
     return redirect("/approvals")
 
 

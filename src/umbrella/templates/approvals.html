@@ -8,52 +8,7 @@
   </div>
 </section>
 
-{% if items %}
-<section class="approval-list">
-  {% for item, product, retailer in items %}
-  <article class="panel approval-card">
-    <div class="card-topline">
-      <span class="pill neutral">{{ item.item_type.replace('_', ' ') }}</span>
-      <span class="muted">{{ item.created_at.strftime('%b %d, %Y') if item.created_at }}</span>
-    </div>
-    <h2>{{ item.payload_json.get('title') or item.payload_json.get('raw_title') or item.payload_json.get('url') or 'Review item' }}</h2>
-    {% if item.payload_json.get('url') %}<p class="wrap-url">{{ item.payload_json.get('url') }}</p>{% endif %}
-    <p class="muted">
-      {{ product.name if product else 'No product selected' }}
-      {% if retailer %} · {{ retailer.name }}{% endif %}
-    </p>
-
-    <form method="post" action="/ui/approvals/{{ item.id }}/approve" hx-post="/ui/approvals/{{ item.id }}/approve" hx-target="closest article" hx-swap="outerHTML" class="approval-form">
-      <label>Canonical product
-        <select name="canonical_product_id">
-          <option value="">Choose product</option>
-          {% for option in products %}
-          <option value="{{ option.id }}" {{ 'selected' if item.canonical_product_id == option.id }}>{{ option.name }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      {% if item.item_type == 'discovered_listing' %}
-      <label>Pack qty <input name="pack_qty" type="number" step="0.0001" value="{{ item.payload_json.get('pack_qty', '') }}"></label>
-      <label>Pack unit <input name="pack_unit" value="{{ item.payload_json.get('pack_unit', '') }}"></label>
-      {% else %}
-      <label>Discount type <input name="discount_type" value="{{ item.payload_json.get('discount_type', '') }}"></label>
-      <label>Discount value <input name="discount_value" type="number" step="0.01" value="{{ item.payload_json.get('discount_value', '') }}"></label>
-      <label>Promo code <input name="promo_code" value="{{ item.payload_json.get('promo_code', '') }}"></label>
-      {% endif %}
-      <div class="approval-actions">
-        <button class="button" type="submit">Approve</button>
-        <button class="button danger" type="submit" formaction="/ui/approvals/{{ item.id }}/reject" formnovalidate>Reject</button>
-      </div>
-    </form>
-  </article>
-  {% endfor %}
-</section>
-{% else %}
-<section class="empty-state queue-clear">
-  <img src="/static/icons/icon.svg" alt="" width="54" height="54">
-  <h2>Queue is clear</h2>
-  <p>Discovered listings and uncertain promo parses will appear here for one-tap review.</p>
-  <a class="button secondary" href="/">Back to deals</a>
-</section>
-{% endif %}
+<div id="approval-results">
+  {% include "partials/approval_items.html" %}
+</div>
 {% endblock %}
