@@ -238,9 +238,10 @@ async def update_listing(listing_id: int, payload: ListingUpdate, session: Sessi
         "pack_unit": listing.pack_unit,
         "ignore_price_below": listing.ignore_price_below,
         "ignore_price_above": listing.ignore_price_above,
-        "url": data.get("url", listing.url),
         **{key: value for key, value in data.items() if key in validation_keys},
     }
+    if "url" in data or "retailer_id" in data:
+        merged["url"] = data.get("url", listing.url)
     await validate_listing(session, **merged)
     if "url" in data:
         validate_url_or_422(data["url"])

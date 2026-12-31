@@ -435,3 +435,23 @@ async def test_listing_urls_must_match_retailer_domain(client, seeded_listing):
     )
     assert mismatch.status_code == 422
     assert "retailer domain" in mismatch.text
+
+
+async def test_unrelated_listing_patch_allowed_when_stored_url_is_legacy_mismatch(
+    client, seeded_listing, session_factory
+):
+    async with session_factory() as session:
+        listing = await session.get(TrackedListing, seeded_listing["listing_id"])
+        listing.url = "https://legacy.example/product"
+        await session.commit()
+
+    response = await client.patch(
+        f"/api/listings/{seeded_listing['listing_id']}", json={"active": False}
+    )
+    assert response.status_code == 200
+    assert response.json()["active"] is False
+
+    changed_retailer_url = await client.patch(
+        f"/api/listings/{seeded_listing['listing_id']}", json={"pack_qty": "85"}
+    )
+    assert changed_retailer_url.status_code == 200
