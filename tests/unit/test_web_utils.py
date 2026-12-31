@@ -25,3 +25,16 @@ def test_tracked_listing_rejects_executable_url_scheme():
             pack_qty=1,
             pack_unit="count",
         )
+
+
+def test_web_auth_cookie_expires_even_when_signature_is_valid():
+    import time
+
+    from umbrella.web import valid_web_auth_cookie, web_auth_token
+
+    secret = "test-api-secret"
+    expired = web_auth_token(secret, int(time.time()) - 1)
+    current = web_auth_token(secret, int(time.time()) + 60)
+    assert not valid_web_auth_cookie(expired, secret)
+    assert valid_web_auth_cookie(current, secret)
+    assert not valid_web_auth_cookie(current[:-1] + "0", secret)

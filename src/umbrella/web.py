@@ -4,6 +4,7 @@ import hmac
 import ipaddress
 import json
 import logging
+import time
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from html import escape
@@ -57,8 +58,29 @@ logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-def web_auth_token(secret: str) -> str:
-    return hmac.new(secret.encode("ascii"), b"umbrella-web-auth", hashlib.sha256).hexdigest()
+WEB_SESSION_SECONDS = 60 * 60 * 24 * 30
+
+
+def web_auth_token(secret: str, expires_at: int) -> str:
+    signature = hmac.new(
+        secret.encode("ascii"),
+        f"umbrella-web-auth:{expires_at}".encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()
+    return f"{expires_at}.{signature}"
+
+
+def valid_web_auth_cookie(cookie: str, secret: str, now: int | None = None) -> bool:
+    expiry_text, separator, _signature = cookie.partition(".")
+    if not separator:
+        return False
+    try:
+        expires_at = int(expiry_text)
+    except ValueError:
+        return False
+    if expires_at <= int(now if now is not None else time.time()):
+        return False
+    return secrets_equal(cookie, web_auth_token(secret, expires_at))
 
 
 async def require_web_auth(request: Request, settings: SettingsDep) -> None:
@@ -66,8 +88,8 @@ async def require_web_auth(request: Request, settings: SettingsDep) -> None:
         return
     if secrets_equal(bearer_token(request), settings.umbrella_secret_key):
         return
-    if secrets_equal(
-        request.cookies.get("umbrella_auth", ""), web_auth_token(settings.umbrella_secret_key)
+    if valid_web_auth_cookie(
+        request.cookies.get("umbrella_auth", ""), settings.umbrella_secret_key
     ):
         return
     raise HTTPException(303, headers={"Location": "/login"})
@@ -237,8 +259,8 @@ async def login_form(request: Request, settings: SettingsDep):
     response = redirect("/")
     response.set_cookie(
         "umbrella_auth",
-        web_auth_token(settings.umbrella_secret_key),
-        max_age=60 * 60 * 24 * 30,
+        web_auth_token(settings.umbrella_secret_key, int(time.time()) + WEB_SESSION_SECONDS),
+        max_age=WEB_SESSION_SECONDS,
         httponly=True,
         samesite="lax",
         secure=request.url.scheme == "https",
