@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from umbrella.api.crud import validate_base_unit, validate_listing
+from umbrella.api.crud import validate_base_unit, validate_listing, validate_url_or_422
 from umbrella.api.deps import NotifierDep, PriceBuddyDep, SessionDep, SettingsDep
 from umbrella.api.household import pricebuddy_if_configured
 from umbrella.models import (
@@ -351,6 +351,7 @@ async def add_listing_form(product_id: int, request: Request, session: SessionDe
     url = str(data.get("url", "")).strip()
     if not url:
         raise HTTPException(422, "url is required")
+    validate_url_or_422(url)
     await validate_listing(session, product_id, retailer_id, pack_qty, pack_unit)
     listing = TrackedListing(
         canonical_product_id=product_id,
@@ -607,6 +608,7 @@ async def quick_add_form(request: Request, session: SessionDep):
     await session.flush()
     url = str(data.get("url") or "").strip()
     if url:
+        validate_url_or_422(url)
         retailer_id = int(data["retailer_id"])
         pack_qty = required_decimal(data.get("pack_qty"), "pack_qty")
         pack_unit = str(data.get("pack_unit", ""))

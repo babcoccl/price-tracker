@@ -16,6 +16,7 @@ from umbrella.schemas.core import (
     RetailerUpdate,
 )
 from umbrella.services.pricing import UnitConversionError, convert_unit, dimension_for_unit
+from umbrella.services.urls import validate_store_url
 
 router = APIRouter(prefix="/api", tags=["core"], dependencies=[Depends(require_api_key)])
 BASE_UNITS = {"oz", "lb", "g", "fl_oz", "ml", "count", "sheet"}
@@ -28,6 +29,13 @@ def validate_base_unit(unit: str) -> None:
     try:
         dimension_for_unit(normalized)
     except UnitConversionError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def validate_url_or_422(url: str) -> None:
+    try:
+        validate_store_url(url)
+    except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
@@ -181,6 +189,7 @@ async def list_listings(session: SessionDep):
 
 @router.post("/listings", response_model=ListingRead, status_code=status.HTTP_201_CREATED)
 async def create_listing(payload: ListingCreate, session: SessionDep):
+    validate_url_or_422(payload.url)
     await validate_listing(
         session,
         payload.canonical_product_id,
@@ -224,6 +233,8 @@ async def update_listing(listing_id: int, payload: ListingUpdate, session: Sessi
         **{key: value for key, value in data.items() if key in validation_keys},
     }
     await validate_listing(session, **merged)
+    if "url" in data:
+        validate_url_or_422(data["url"])
     url_changed = "url" in data and data["url"] != listing.url
     for key, value in data.items():
         setattr(listing, key, value)

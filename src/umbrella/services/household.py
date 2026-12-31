@@ -19,6 +19,7 @@ from umbrella.models import (
 from umbrella.schemas.core import ApprovalOverride, ManualObservationCreate
 from umbrella.services.pricing import UnitConversionError, calculate_landed_cost, convert_unit
 from umbrella.services.sync import select_price_cache_entry
+from umbrella.services.urls import validate_store_url
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +171,7 @@ async def approve_discovered_listing(
     if await session.get(Retailer, int(retailer_id)) is None:
         raise HTTPException(422, "retailer_id does not exist")
     try:
+        validate_store_url(str(url))
         qty = Decimal(str(pack_qty))
         if qty <= 0:
             raise ValueError

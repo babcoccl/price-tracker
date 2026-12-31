@@ -14,9 +14,10 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from umbrella.db.base import Base
+from umbrella.services.urls import validate_store_url
 
 StringArray = postgresql.ARRAY(Text()).with_variant(JSON(), "sqlite")
 JsonObject = postgresql.JSONB().with_variant(JSON(), "sqlite")
@@ -110,6 +111,10 @@ class TrackedListing(TimestampMixin, Base):
 
     canonical_product: Mapped[CanonicalProduct] = relationship(back_populates="listings")
     retailer: Mapped[Retailer] = relationship(back_populates="listings")
+
+    @validates("url")
+    def validate_url(self, _key: str, value: str) -> str:
+        return validate_store_url(value)
 
 
 class PriceObservation(Base):
