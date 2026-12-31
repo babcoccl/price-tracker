@@ -3,15 +3,19 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 
+from umbrella.adapters.notifier import build_notifier
 from umbrella.adapters.pricebuddy import PriceBuddyClient
 from umbrella.api.crud import router as crud_router
 from umbrella.api.hooks import router as hooks_router
+from umbrella.api.scoring import router as scoring_router
 from umbrella.api.system import router as system_router
 from umbrella.config import get_settings
 from umbrella.db.session import AsyncSessionLocal
 from umbrella.logging_config import configure_logging
+from umbrella.services.alerts import send_household_digest
 from umbrella.services.sync import sync_all_listings
 
 configure_logging()
@@ -25,10 +29,25 @@ async def run_scheduled_pricebuddy_sync() -> None:
             async with PriceBuddyClient(
                 settings.pricebuddy_url, settings.pricebuddy_api_key
             ) as client:
-                stats = await sync_all_listings(session, client)
+                stats = await sync_all_listings(
+                    session, client, notifier=build_notifier(settings)
+                )
         logger.info("PriceBuddy reconciliation completed", extra=stats)
     except Exception:
         logger.exception("PriceBuddy reconciliation failed")
+
+
+async def run_scheduled_household_digest() -> None:
+    settings = get_settings()
+    try:
+        async with AsyncSessionLocal() as session:
+            result = await send_household_digest(session, build_notifier(settings))
+        logger.info(
+            "Household digest completed",
+            extra={"sent": result.sent, "skipped_empty": result.skipped_empty},
+        )
+    except Exception:
+        logger.exception("Household digest failed")
 
 
 @asynccontextmanager
@@ -42,6 +61,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         id="pricebuddy-reconciliation",
         replace_existing=True,
     )
+    scheduler.add_job(
+        run_scheduled_household_digest,
+        CronTrigger(hour=settings.digest_cron_hour, timezone=settings.tz),
+        id="household-deals-digest",
+        replace_existing=True,
+    )
     scheduler.start()
     app.state.scheduler = scheduler
     yield
@@ -53,6 +78,7 @@ def create_app() -> FastAPI:
     app.include_router(system_router)
     app.include_router(crud_router)
     app.include_router(hooks_router)
+    app.include_router(scoring_router)
     return app
 
 

@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 import logging
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +16,9 @@ from umbrella.adapters.pricebuddy import (
 )
 from umbrella.models import PriceObservation, TrackedListing
 from umbrella.services.pricing import UnitConversionError, calculate_landed_cost, convert_unit
+
+if TYPE_CHECKING:
+    from umbrella.adapters.notifier import Notifier
 
 logger = logging.getLogger(__name__)
 ObservationStatus = Literal["inserted", "skipped", "rejected"]
@@ -72,6 +77,7 @@ def duplicate_or_fresh(
     same_state = (
         latest.raw_price == entry.price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         and latest.in_stock == entry.in_stock
+        and latest.price_type == entry.price_type
         and latest.pack_qty == listing.pack_qty
         and latest.pack_unit == listing.pack_unit
     )
@@ -181,8 +187,10 @@ async def sync_all_listings(
     session: AsyncSession,
     client: PriceBuddyProtocol,
     listing_ids: list[int] | None = None,
+    notifier: Notifier | None = None,
 ) -> dict[str, int]:
     stats = {"processed": 0, "inserted": 0, "skipped": 0, "rejected": 0, "errors": 0}
+    inserted_product_ids: set[int] = set()
     try:
         linked = await link_unmapped_listings(session, client)
         if linked:
@@ -211,7 +219,17 @@ async def sync_all_listings(
             session, product, listing, source="pricebuddy_sync", dedupe=True
         )
         stats[status] += 1
+        if status == "inserted":
+            inserted_product_ids.add(listing.canonical_product_id)
         listing.last_synced_at = utcnow()
 
     await session.commit()
+    if notifier is not None and inserted_product_ids:
+        from umbrella.services.alerts import alert_new_observations
+
+        try:
+            await alert_new_observations(session, notifier, inserted_product_ids)
+        except Exception:
+            logger.exception("Instant deal notification evaluation failed")
+            stats["errors"] += 1
     return stats

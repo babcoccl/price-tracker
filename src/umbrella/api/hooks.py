@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import or_
 
-from umbrella.api.deps import PriceBuddyDep, SessionDep, SettingsDep, secrets_equal
+from umbrella.api.deps import NotifierDep, PriceBuddyDep, SessionDep, SettingsDep, secrets_equal
 from umbrella.models import TrackedListing
 from umbrella.schemas.core import WebhookResult
 from umbrella.services.sync import ingest_pricebuddy_product, listings_query, utcnow
@@ -103,6 +103,7 @@ async def pricebuddy_webhook(
     session: SessionDep,
     settings: SettingsDep,
     client: PriceBuddyDep,
+    notifier: NotifierDep,
 ):
     supplied = request.headers.get("x-webhook-secret", "")
     if not secrets_equal(supplied, settings.webhook_secret):
@@ -122,6 +123,7 @@ async def pricebuddy_webhook(
 
     listings = await resolve_listings(session, payload)
     stats = {"processed": 0, "inserted": 0, "skipped": 0, "rejected": 0, "errors": 0}
+    inserted_product_ids: set[int] = set()
     for listing in listings:
         stats["processed"] += 1
         if not listing.pricebuddy_product_id:
@@ -137,7 +139,16 @@ async def pricebuddy_webhook(
             session, product, listing, source="pricebuddy_webhook", dedupe=False
         )
         stats[status_name] += 1
+        if status_name == "inserted":
+            inserted_product_ids.add(listing.canonical_product_id)
         listing.last_synced_at = utcnow()
 
     await session.commit()
+    if inserted_product_ids:
+        from umbrella.services.alerts import alert_new_observations
+
+        try:
+            await alert_new_observations(session, notifier, inserted_product_ids)
+        except Exception:
+            logger.exception("Instant deal notification evaluation failed")
     return WebhookResult(received=True, **stats)

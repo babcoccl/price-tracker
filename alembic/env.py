@@ -17,7 +17,9 @@ target_metadata = Base.metadata
 
 
 def database_url() -> str:
-    return os.environ.get("DATABASE_URL", get_settings().database_url)
+    if url := os.environ.get("DATABASE_URL"):
+        return url
+    return get_settings().database_url
 
 
 def run_migrations_offline() -> None:
