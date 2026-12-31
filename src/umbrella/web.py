@@ -50,7 +50,11 @@ from umbrella.services.household import (
     get_approval_or_404,
     reject_queue_item,
 )
-from umbrella.services.scoring import score_active_products, score_product
+from umbrella.services.scoring import (
+    latest_manual_receipt_rows,
+    score_active_products,
+    score_product,
+)
 from umbrella.services.sync import sync_all_listings
 from umbrella.services.urls import hostname_matches, validate_store_url
 
@@ -329,10 +333,20 @@ async def update_urgency(product_id: int, request: Request, session: SessionDep)
         raise HTTPException(422, "Invalid restock urgency")
     product.restock_urgency = urgency
     await commit_or_409(session)
+    need_soon_count = await session.scalar(
+        select(func.count(CanonicalProduct.id)).where(
+            CanonicalProduct.active.is_(True),
+            CanonicalProduct.restock_urgency == "need_soon",
+        )
+    )
     return template(
         request,
         "partials/urgency_controls.html",
-        {"product_id": product_id, "restock_urgency": urgency},
+        {
+            "product_id": product_id,
+            "restock_urgency": urgency,
+            "need_soon_count": need_soon_count or 0,
+        },
     )
 
 
@@ -352,6 +366,9 @@ async def listing_rows(session, product_id: int):
             .limit(1)
         )
         rows.append({"listing": listing, "retailer": retailer, "observation": observation})
+    manual_rows = await latest_manual_receipt_rows(session, product_id, in_stock_only=False)
+    for observation, _listing, retailer in manual_rows:
+        rows.append({"listing": None, "retailer": retailer, "observation": observation})
     return rows
 
 
@@ -636,8 +653,7 @@ async def update_retailer_form(retailer_id: int, request: Request, session: Sess
     return redirect("/promos#retailers")
 
 
-@router.get("/approvals", response_class=HTMLResponse)
-async def approvals_page(request: Request, session: SessionDep):
+async def approval_page_context(session):
     result = await session.execute(
         select(ApprovalQueueItem, CanonicalProduct, Retailer)
         .outerjoin(CanonicalProduct, ApprovalQueueItem.canonical_product_id == CanonicalProduct.id)
@@ -650,11 +666,12 @@ async def approvals_page(request: Request, session: SessionDep):
             await session.execute(select(CanonicalProduct).order_by(CanonicalProduct.name))
         ).scalars()
     )
-    return template(
-        request,
-        "approvals.html",
-        {"items": result.all(), "products": products},
-    )
+    return {"items": result.all(), "products": products}
+
+
+@router.get("/approvals", response_class=HTMLResponse)
+async def approvals_page(request: Request, session: SessionDep):
+    return template(request, "approvals.html", await approval_page_context(session))
 
 
 @router.post("/ui/approvals/{approval_id}/approve")
@@ -680,7 +697,9 @@ async def approve_form(
     await approve_queue_item(session, item, overrides, pricebuddy_if_configured(settings, client))
     await commit_or_409(session)
     if request.headers.get("HX-Request"):
-        return HTMLResponse("")
+        return template(
+            request, "partials/approval_items.html", await approval_page_context(session)
+        )
     return redirect("/approvals")
 
 
@@ -690,7 +709,9 @@ async def reject_form(approval_id: int, request: Request, session: SessionDep):
     await reject_queue_item(session, item)
     await commit_or_409(session)
     if request.headers.get("HX-Request"):
-        return HTMLResponse("")
+        return template(
+            request, "partials/approval_items.html", await approval_page_context(session)
+        )
     return redirect("/approvals")
 
 

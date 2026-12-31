@@ -34,7 +34,7 @@
   <div class="section-heading">
     <div>
       <h2>Retailer comparison</h2>
-      <p>Latest landed cost for each tracked store URL.</p>
+      <p>Latest landed cost for tracked store URLs and receipt-only prices.</p>
     </div>
   </div>
   {% if rows %}
@@ -47,14 +47,21 @@
       {% for row in rows %}
         {% set obs = row.observation %}
         <tr>
-          <td><a href="{{ row.listing.url }}" target="_blank" rel="noopener">{{ row.retailer.name }}</a></td>
-          <td>{{ row.listing.pack_qty }} {{ row.listing.pack_unit }}</td>
+          <td>
+            {% if row.listing %}
+              <a href="{{ row.listing.url }}" target="_blank" rel="noopener">{{ row.retailer.name }}</a>
+            {% else %}
+              {{ row.retailer.name }} <span class="pill neutral">Receipt</span>
+            {% endif %}
+          </td>
+          <td>{{ (obs.pack_qty ~ ' ' ~ obs.pack_unit) if obs else (row.listing.pack_qty ~ ' ' ~ row.listing.pack_unit) }}</td>
           <td>{{ '$' ~ obs.raw_price if obs else '—' }}</td>
           <td>{{ ('$' ~ obs.shipping_cost ~ ' / $' ~ obs.tax_cost) if obs else '—' }}</td>
           <td>{{ '$' ~ obs.landed_price if obs else '—' }}</td>
           <td>{{ ('$' ~ obs.effective_unit_price ~ ' / ' ~ product.base_unit) if obs else '—' }}</td>
           <td>{% if obs %}{{ 'In stock' if obs.in_stock else 'Out' }}{% else %}—{% endif %}</td>
           <td class="row-actions">
+            {% if row.listing %}
             <details>
               <summary>Edit</summary>
               <form method="post" action="/ui/listings/{{ row.listing.id }}/edit" class="inline-edit">
@@ -67,6 +74,7 @@
             <form method="post" action="/ui/listings/{{ row.listing.id }}/delete" onsubmit="return confirm('Delete this listing?')">
               <button class="text-danger" type="submit">Delete</button>
             </form>
+            {% endif %}
           </td>
         </tr>
       {% endfor %}
@@ -74,7 +82,7 @@
     </table>
   </div>
   {% else %}
-  <p class="muted">No tracked listings yet. Add a store URL below.</p>
+  <p class="muted">No tracked listings or receipt prices yet. Add a store URL below.</p>
   {% endif %}
 
   <details class="subpanel">

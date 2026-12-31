@@ -101,7 +101,13 @@ async def maybe_send_instant_alert(
     now: datetime | None = None,
 ) -> bool:
     now = aware(now or utcnow())
-    score = await score_product(session, canonical_product_id, include_history=False, now=now)
+    score = await score_product(
+        session,
+        canonical_product_id,
+        include_history=False,
+        include_manual_current=False,
+        now=now,
+    )
     if score is None or score.verdict != "stock_up" or score.best_listing_id is None:
         return False
 

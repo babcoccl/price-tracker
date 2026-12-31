@@ -11,7 +11,7 @@
 <section class="summary-grid" aria-label="Deal summary">
   <a class="summary-card stock" href="/?verdict=stock_up"><strong>{{ counts.stock_up }}</strong><span>Stock Up</span></a>
   <a class="summary-card good" href="/?verdict=good_buy"><strong>{{ counts.good_buy }}</strong><span>Good Buy</span></a>
-  <a class="summary-card need" href="/?restock_urgency=need_soon"><strong>{{ counts.need_soon }}</strong><span>Need Soon</span></a>
+  <a class="summary-card need" href="/?restock_urgency=need_soon"><strong id="need-soon-count">{{ counts.need_soon }}</strong><span>Need Soon</span></a>
   <a class="summary-card queue" href="/approvals"><strong>{{ counts.pending }}</strong><span>Pending Approvals</span></a>
 </section>
 

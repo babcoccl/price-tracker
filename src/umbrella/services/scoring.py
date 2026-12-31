@@ -234,6 +234,31 @@ async def latest_listing_rows(
     return list(latest.values())
 
 
+async def latest_manual_receipt_rows(
+    session: AsyncSession, product_id: int, *, in_stock_only: bool = True
+) -> list[tuple[PriceObservation, None, Retailer]]:
+    stmt = (
+        select(PriceObservation, Retailer)
+        .join(Retailer, PriceObservation.retailer_id == Retailer.id)
+        .where(
+            PriceObservation.canonical_product_id == product_id,
+            PriceObservation.listing_id.is_(None),
+            PriceObservation.price_type == "manual_receipt",
+        )
+        .order_by(
+            PriceObservation.retailer_id,
+            PriceObservation.observed_at.desc(),
+            PriceObservation.id.desc(),
+        )
+    )
+    result = await session.execute(stmt)
+    latest: dict[int, tuple[PriceObservation, None, Retailer]] = {}
+    for observation, retailer in result.all():
+        if retailer.id not in latest and (observation.in_stock or not in_stock_only):
+            latest[retailer.id] = (observation, None, retailer)
+    return list(latest.values())
+
+
 async def detect_shrinkflation(session: AsyncSession, product_id: int) -> bool:
     stmt = (
         select(PriceObservation)
@@ -334,6 +359,7 @@ async def score_product(
     *,
     history_days: int = 90,
     include_history: bool = True,
+    include_manual_current: bool = True,
     now: datetime | None = None,
 ) -> ProductScore | None:
     now = aware(now or utcnow())
@@ -345,12 +371,17 @@ async def score_product(
     prices_180d = await baseline_prices(session, product_id, 180, now)
     prices_90d = await baseline_prices(session, product_id, 90, now)
     current_rows = await latest_listing_rows(session, product_id)
+    if include_manual_current:
+        current_rows.extend(await latest_manual_receipt_rows(session, product_id))
 
     best: dict[str, Any] | None = None
     for observation, listing, retailer in current_rows:
-        virtual, promo = await best_virtual_price(
-            session, product, listing, observation, retailer, now
-        )
+        if observation.price_type == "manual_receipt" or listing is None:
+            virtual, promo = None, None
+        else:
+            virtual, promo = await best_virtual_price(
+                session, product, listing, observation, retailer, now
+            )
         scoring_price = virtual if virtual is not None else observation.effective_unit_price
         candidate = {
             "observation": observation,
@@ -396,7 +427,7 @@ async def score_product(
             product_name=product.name,
             category=product.category,
             restock_urgency=product.restock_urgency,
-            best_listing_id=best["listing"].id,
+            best_listing_id=best["listing"].id if best["listing"] is not None else None,
             retailer_id=best["retailer"].id,
             retailer_name=best["retailer"].name,
             landed_price=observation.landed_price,

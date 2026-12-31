@@ -259,12 +259,14 @@ async def test_household_form_flows(client, seeded_listing, session_factory):
     assert urgency.status_code == 200
     assert "Need Soon" in urgency.text
     assert "Mark Watch" in urgency.text
+    assert 'id="need-soon-count" hx-swap-oob="true">2<' in urgency.text
     second = await client.patch(
         f"/ui/products/{seeded_listing['product_id']}/urgency",
         data={"restock_urgency": "watch"},
     )
     assert second.status_code == 200
     assert "Mark Stocked" in second.text
+    assert 'id="need-soon-count" hx-swap-oob="true">1<' in second.text
 
     manual = await client.post(
         f"/ui/products/{seeded_listing['product_id']}/observations/manual",
@@ -455,3 +457,73 @@ async def test_unrelated_listing_patch_allowed_when_stored_url_is_legacy_mismatc
         f"/api/listings/{seeded_listing['listing_id']}", json={"pack_qty": "85"}
     )
     assert changed_retailer_url.status_code == 200
+
+
+async def test_unlinked_manual_receipt_feeds_current_price_and_comparison(
+    client, seeded_listing
+):
+    response = await client.post(
+        f"/api/products/{seeded_listing['product_id']}/observations/manual",
+        json={
+            "retailer_id": seeded_listing["retailer_id"],
+            "raw_price": "12.99",
+            "pack_qty": "100",
+            "pack_unit": "count",
+        },
+    )
+    assert response.status_code == 201
+
+    score = await client.get(f"/api/products/{seeded_listing['product_id']}/score")
+    assert score.status_code == 200
+    body = score.json()
+    assert body["best_listing_id"] is None
+    assert body["retailer_name"] == "Target"
+    assert body["effective_unit_price"] is not None
+
+    detail = await client.get(f"/products/{seeded_listing['product_id']}")
+    assert detail.status_code == 200
+    assert "$12.99" in detail.text
+    assert "100" in detail.text and "count" in detail.text
+    assert "Receipt" in detail.text
+
+
+async def test_final_inline_rejection_renders_queue_empty_state(client, seeded_listing):
+    create = await client.post(
+        "/api/approvals",
+        json={
+            "item_type": "low_confidence_promo",
+            "retailer_id": seeded_listing["retailer_id"],
+            "payload_json": {"raw_title": "Reject me"},
+        },
+    )
+    response = await client.post(
+        f"/ui/approvals/{create.json()['id']}/reject",
+        headers={"HX-Request": "true"},
+    )
+    assert response.status_code == 200
+    assert "Queue is clear" in response.text
+
+
+async def test_filtered_deal_cards_do_not_include_blank_oob_count(client, seeded_listing):
+    response = await client.get("/partials/deals")
+    assert response.status_code == 200
+    assert "hx-swap-oob" not in response.text
+
+
+async def test_out_of_stock_receipt_remains_visible_in_comparison(client, seeded_listing):
+    response = await client.post(
+        f"/api/products/{seeded_listing['product_id']}/observations/manual",
+        json={
+            "retailer_id": seeded_listing["retailer_id"],
+            "raw_price": "12.99",
+            "pack_qty": "100",
+            "pack_unit": "count",
+            "in_stock": False,
+        },
+    )
+    assert response.status_code == 201
+
+    detail = await client.get(f"/products/{seeded_listing['product_id']}")
+    assert detail.status_code == 200
+    assert "Receipt" in detail.text
+    assert "Out" in detail.text
