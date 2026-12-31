@@ -1,4 +1,5 @@
 import httpx
+import pytest
 
 from umbrella.adapters.notifier import NoOpNotifier, NtfyNotifier, build_notifier
 from umbrella.config import Settings
@@ -51,3 +52,21 @@ async def test_ntfy_notifier_sends_priority_tags_click_and_bearer_auth():
     assert request.headers["tags"] == "shopping_cart,money_with_wings"
     assert request.headers["click"] == "https://umbrella.test/products/1"
     assert request.headers["authorization"] == "Bearer secret-token"
+
+
+async def test_ntfy_notifier_refuses_cleartext_bearer_token():
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200)
+
+    notifier = NtfyNotifier(
+        "http://ntfy.test/private-topic",
+        token="secret-token",
+        transport=httpx.MockTransport(handler),
+    )
+
+    with pytest.raises(ValueError, match="HTTPS"):
+        await notifier.send("Title", "Body")
+    assert requests == []

@@ -54,6 +54,8 @@ class NtfyNotifier:
         tags: list[str] | None = None,
         click_url: str | None = None,
     ) -> bool:
+        if self.token and not self.url.lower().startswith("https://"):
+            raise ValueError("NTFY_TOKEN requires an HTTPS NTFY_URL")
         headers = {
             "Title": title,
             "Priority": priority,
