@@ -281,6 +281,7 @@ async def test_household_form_flows(client, seeded_listing, session_factory):
             "discount_value": "15",
             "scope_type": "sitewide",
             "promo_code": "STAPLES15",
+            "expires_at": "2099-01-01T00:00",
         },
         follow_redirects=False,
     )

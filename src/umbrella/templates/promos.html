@@ -60,8 +60,7 @@
   <div class="section-heading"><div><h2>Quick-add promo</h2><p>Manual sales are available to scoring immediately.</p></div></div>
   <form method="post" action="/ui/promos" class="form-grid">
     <label>Retailer
-      <select name="retailer_id">
-        <option value="">All / unknown</option>
+      <select name="retailer_id" required>
         {% for retailer in retailers %}<option value="{{ retailer.id }}">{{ retailer.name }}</option>{% endfor %}
       </select>
     </label>
@@ -80,7 +79,7 @@
     <label>Scope keywords <input name="scope_keywords" placeholder="paper goods, Tide"></label>
     <label>Promo code <input name="promo_code" placeholder="SAVE20"></label>
     <label>Starts <input name="starts_at" type="datetime-local"></label>
-    <label>Expires <input name="expires_at" type="datetime-local"></label>
+    <label>Expires <input name="expires_at" type="datetime-local" required></label>
     <label class="wide">Notes <input name="raw_body" placeholder="Coupon details or exclusions"></label>
     <button class="button" type="submit">Add promo</button>
   </form>

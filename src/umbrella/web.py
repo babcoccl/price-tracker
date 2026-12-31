@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 from html import escape
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -97,14 +98,16 @@ def required_decimal(value: Any, field: str) -> Decimal:
     return parsed
 
 
-def optional_datetime(value: Any) -> datetime | None:
+def optional_datetime(value: Any, timezone_name: str = "UTC") -> datetime | None:
     if value in (None, ""):
         return None
     try:
         parsed = datetime.fromisoformat(str(value))
     except ValueError as exc:
         raise HTTPException(422, f"Invalid datetime value: {value}") from exc
-    return aware(parsed)
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=ZoneInfo(timezone_name))
+    return parsed.astimezone(UTC)
 
 
 def form_bool(data: Any, key: str) -> bool:
@@ -439,7 +442,7 @@ async def retailers_page():
 
 
 @router.post("/ui/promos")
-async def add_promo_form(request: Request, session: SessionDep):
+async def add_promo_form(request: Request, session: SessionDep, settings: SettingsDep):
     data = await request.form()
     payload = PromoEventCreate(
         retailer_id=int(data["retailer_id"]) if data.get("retailer_id") else None,
@@ -451,13 +454,17 @@ async def add_promo_form(request: Request, session: SessionDep):
         scope_type=str(data.get("scope_type") or "") or None,
         scope_keywords=csv_words(str(data.get("scope_keywords") or "")),
         promo_code=str(data.get("promo_code") or "") or None,
-        starts_at=optional_datetime(data.get("starts_at")),
-        expires_at=optional_datetime(data.get("expires_at")),
+        starts_at=optional_datetime(data.get("starts_at"), settings.tz),
+        expires_at=optional_datetime(data.get("expires_at"), settings.tz),
         source="manual",
         parse_status="parsed",
     )
     if not payload.raw_title:
         raise HTTPException(422, "raw_title is required")
+    if payload.retailer_id is None:
+        raise HTTPException(422, "retailer_id is required for manual promos")
+    if payload.expires_at is None:
+        raise HTTPException(422, "expires_at is required for manual promos")
     session.add(PromoEvent(**payload.model_dump()))
     await commit_or_409(session)
     return redirect("/promos")
