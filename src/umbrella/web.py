@@ -83,6 +83,10 @@ def valid_web_auth_cookie(cookie: str, secret: str, now: int | None = None) -> b
     return secrets_equal(cookie, web_auth_token(secret, expires_at))
 
 
+def household_passcode(settings) -> str:
+    return settings.household_passcode or settings.webhook_secret
+
+
 async def require_web_auth(request: Request, settings: SettingsDep) -> None:
     if request.url.path in {"/login", "/manifest.json"}:
         return
@@ -252,7 +256,7 @@ async def login_page(request: Request):
 async def login_form(request: Request, settings: SettingsDep):
     data = await request.form()
     password = str(data.get("password", ""))
-    if not secrets_equal(password, settings.umbrella_secret_key):
+    if not secrets_equal(password, household_passcode(settings)):
         return template(
             request, "login.html", {"error": "Incorrect household passcode"}, status_code=401
         )
