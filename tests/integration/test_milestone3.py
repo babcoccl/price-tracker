@@ -399,3 +399,12 @@ async def test_web_ui_requires_household_authentication(client):
     assert good_login.status_code == 303
     assert "umbrella_auth=" in good_login.headers["set-cookie"]
     assert "HttpOnly" in good_login.headers["set-cookie"]
+
+
+def test_urgency_partial_preserves_target_wrapper():
+    html = (
+        __import__("pathlib")
+        .Path("src/umbrella/templates/partials/urgency_controls.html")
+        .read_text()
+    )
+    assert 'id="urgency-controls-{{ product_id }}"' in html

@@ -44,11 +44,9 @@
       {% if deal.shrinkflation_detected %}<span class="pill danger">Shrinkflation</span>{% endif %}
     </div>
 
-    <div class="card-actions" id="urgency-controls-{{ deal.canonical_product_id }}">
-      {% set product_id = deal.canonical_product_id %}
-      {% set restock_urgency = deal.restock_urgency %}
-      {% include "partials/urgency_controls.html" %}
-    </div>
+    {% set product_id = deal.canonical_product_id %}
+    {% set restock_urgency = deal.restock_urgency %}
+    {% include "partials/urgency_controls.html" %}
   </article>
   {% endfor %}
 </section>
