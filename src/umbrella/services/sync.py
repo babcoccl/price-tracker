@@ -174,11 +174,22 @@ async def link_unmapped_listings(session: AsyncSession, client: PriceBuddyProtoc
     linked = 0
     for listing in unmapped:
         match = entries_by_url.get(listing.url)
-        if match is None:
+        if match is not None:
+            product, entry = match
+            listing.pricebuddy_product_id = product.id
+            listing.pricebuddy_link_id = entry.url_id
+            linked += 1
             continue
-        product, entry = match
-        listing.pricebuddy_product_id = product.id
-        listing.pricebuddy_link_id = entry.url_id
+        try:
+            created = await client.create_product_or_link(
+                listing.canonical_product.name, listing.url
+            )
+        except Exception:
+            logger.exception("PriceBuddy product creation failed for listing %s", listing.id)
+            continue
+        listing.pricebuddy_product_id = created.id
+        created_entry = select_price_cache_entry(created, listing)
+        listing.pricebuddy_link_id = created_entry.url_id if created_entry else None
         linked += 1
     return linked
 

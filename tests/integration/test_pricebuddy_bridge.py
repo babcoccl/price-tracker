@@ -177,3 +177,28 @@ async def test_reconciliation_sync_triggers_instant_stock_up_alert(
     assert stats["inserted"] == 1
     assert len(notifier.messages) == 1
     assert notifier.messages[0][0] == "Stock up: Detergent pods"
+
+
+async def test_manual_sync_registers_unmapped_listing_missing_from_pricebuddy(
+    client, db_session, seeded_listing, fake_pricebuddy
+):
+    listing = await db_session.get(TrackedListing, seeded_listing["listing_id"])
+    listing.pricebuddy_product_id = None
+    listing.pricebuddy_link_id = None
+    await db_session.commit()
+    fake_pricebuddy.payload["data"]["price_cache"][0]["url"] = "https://example.com/other"
+    calls = []
+    original_create = fake_pricebuddy.create_product_or_link
+
+    async def recording_create(title, url, product_id=None, **fields):
+        calls.append((title, url, product_id, fields))
+        return await original_create(title, url, product_id=product_id, **fields)
+
+    fake_pricebuddy.create_product_or_link = recording_create
+
+    response = await client.post("/api/sync/pricebuddy")
+    assert response.status_code == 200
+    assert calls == [("Detergent pods", listing.url, None, {})]
+    await db_session.refresh(listing)
+    assert listing.pricebuddy_product_id == "42"
+    assert listing.pricebuddy_link_id is None
