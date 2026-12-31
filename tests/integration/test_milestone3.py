@@ -99,6 +99,8 @@ async def test_approval_discovered_listing_creates_tracked_listing(
     assert listing is not None
     assert listing.pack_qty == Decimal("42")
     assert listing.canonical_product_id == seeded_listing["product_id"]
+    assert listing.pricebuddy_product_id == "42"
+    assert listing.pricebuddy_link_id is None
 
 
 async def test_approval_low_confidence_promo_creates_promo_event(

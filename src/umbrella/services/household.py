@@ -119,8 +119,6 @@ async def register_listing_in_pricebuddy(
         pricebuddy_product = await client.create_product_or_link(product.name, listing.url)
         listing.pricebuddy_product_id = pricebuddy_product.id
         entry = select_price_cache_entry(pricebuddy_product, listing)
-        if entry is None and pricebuddy_product.price_cache:
-            entry = pricebuddy_product.price_cache[0]
         listing.pricebuddy_link_id = entry.url_id if entry else None
     except Exception:
         logger.exception("PriceBuddy registration failed for approved listing %s", listing.id)
