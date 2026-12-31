@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from umbrella.adapters.pricebuddy import PriceBuddyProtocol
@@ -102,7 +103,10 @@ async def create_manual_observation(
 
 
 async def get_approval_or_404(session: AsyncSession, approval_id: int) -> ApprovalQueueItem:
-    item = await session.get(ApprovalQueueItem, approval_id)
+    result = await session.execute(
+        select(ApprovalQueueItem).where(ApprovalQueueItem.id == approval_id).with_for_update()
+    )
+    item = result.scalar_one_or_none()
     if item is None:
         raise HTTPException(404, "Approval item not found")
     return item
