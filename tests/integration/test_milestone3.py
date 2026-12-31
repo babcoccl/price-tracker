@@ -376,3 +376,26 @@ async def test_promo_approval_rejects_invalid_and_system_payload_fields(
     approve_system = await client.post(f"/api/approvals/{system.json()['id']}/approve")
     assert approve_system.status_code == 422
     assert "system fields" in approve_system.text
+
+
+async def test_web_ui_requires_household_authentication(client):
+    anonymous = await client.get("/", headers={"Authorization": ""}, follow_redirects=False)
+    assert anonymous.status_code == 303
+    assert anonymous.headers["location"] == "/login"
+
+    bad_login = await client.post(
+        "/login",
+        data={"password": "wrong"},
+        headers={"Authorization": ""},
+    )
+    assert bad_login.status_code == 401
+
+    good_login = await client.post(
+        "/login",
+        data={"password": "test-api-secret"},
+        headers={"Authorization": ""},
+        follow_redirects=False,
+    )
+    assert good_login.status_code == 303
+    assert "umbrella_auth=" in good_login.headers["set-cookie"]
+    assert "HttpOnly" in good_login.headers["set-cookie"]

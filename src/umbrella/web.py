@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import hmac
 import ipaddress
 import json
 import logging
@@ -10,14 +12,21 @@ from typing import Any
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from umbrella.api.crud import validate_base_unit, validate_listing, validate_url_or_422
-from umbrella.api.deps import NotifierDep, PriceBuddyDep, SessionDep, SettingsDep
+from umbrella.api.deps import (
+    NotifierDep,
+    PriceBuddyDep,
+    SessionDep,
+    SettingsDep,
+    bearer_token,
+    secrets_equal,
+)
 from umbrella.api.household import pricebuddy_if_configured
 from umbrella.models import (
     ApprovalQueueItem,
@@ -48,7 +57,23 @@ logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
-router = APIRouter(tags=["household-ui"])
+def web_auth_token(secret: str) -> str:
+    return hmac.new(secret.encode("ascii"), b"umbrella-web-auth", hashlib.sha256).hexdigest()
+
+
+async def require_web_auth(request: Request, settings: SettingsDep) -> None:
+    if request.url.path in {"/login", "/manifest.json"}:
+        return
+    if secrets_equal(bearer_token(request), settings.umbrella_secret_key):
+        return
+    if secrets_equal(
+        request.cookies.get("umbrella_auth", ""), web_auth_token(settings.umbrella_secret_key)
+    ):
+        return
+    raise HTTPException(303, headers={"Location": "/login"})
+
+
+router = APIRouter(tags=["household-ui"], dependencies=[Depends(require_web_auth)])
 
 VERDICT_LABELS = {
     "stock_up": "Stock Up",
@@ -194,6 +219,31 @@ async def manifest():
             ],
         }
     )
+
+
+@router.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request):
+    return template(request, "login.html", {"error": None})
+
+
+@router.post("/login", response_class=HTMLResponse)
+async def login_form(request: Request, settings: SettingsDep):
+    data = await request.form()
+    password = str(data.get("password", ""))
+    if not secrets_equal(password, settings.umbrella_secret_key):
+        return template(
+            request, "login.html", {"error": "Incorrect household passcode"}, status_code=401
+        )
+    response = redirect("/")
+    response.set_cookie(
+        "umbrella_auth",
+        web_auth_token(settings.umbrella_secret_key),
+        max_age=60 * 60 * 24 * 30,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
+    return response
 
 
 @router.get("/", response_class=HTMLResponse)

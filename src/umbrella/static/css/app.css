@@ -309,3 +309,22 @@ legend span { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
 @media (min-width: 1020px) {
   .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+.login-page {
+  display: grid;
+  min-height: 80vh;
+  place-items: center;
+}
+
+.login-panel {
+  width: min(100%, 24rem);
+  text-align: center;
+}
+
+.login-panel form {
+  text-align: left;
+}
+
+.login-icon {
+  display: inline-block;
+}
