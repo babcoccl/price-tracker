@@ -73,6 +73,8 @@ async def create_manual_observation(
         listing = await session.get(TrackedListing, payload.listing_id)
         if listing is None or listing.canonical_product_id != product_id:
             raise HTTPException(422, "listing_id does not belong to this product")
+        if listing.retailer_id != payload.retailer_id:
+            raise HTTPException(422, "retailer_id does not match the selected listing")
 
     try:
         base_unit_qty = convert_unit(payload.pack_qty, payload.pack_unit, product.base_unit)

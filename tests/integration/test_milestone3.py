@@ -291,3 +291,28 @@ async def test_household_form_flows(client, seeded_listing, session_factory):
         promos = list((await session.execute(select(PromoEvent))).scalars())
     assert {product.name for product in products} == {"Detergent pods", "Paper towels"}
     assert any(item.promo_code == "STAPLES15" for item in promos)
+
+
+async def test_manual_receipt_rejects_listing_from_another_retailer(
+    client, seeded_listing, session_factory
+):
+    from umbrella.models import Retailer
+
+    async with session_factory() as session:
+        other = Retailer(name="Walmart", domain="walmart.com")
+        session.add(other)
+        await session.commit()
+        other_id = other.id
+
+    response = await client.post(
+        f"/api/products/{seeded_listing['product_id']}/observations/manual",
+        json={
+            "retailer_id": other_id,
+            "listing_id": seeded_listing["listing_id"],
+            "raw_price": "30.00",
+            "pack_qty": "84",
+            "pack_unit": "count",
+        },
+    )
+    assert response.status_code == 422
+    assert "does not match" in response.text
