@@ -1,0 +1,60 @@
+{% if deals %}
+<section class="card-grid" aria-label="Products">
+  {% for deal in deals %}
+  <article class="product-card verdict-{{ deal.verdict }}">
+    <div class="card-topline">
+      <span class="category">{{ deal.category }}</span>
+      <span class="verdict verdict-badge-{{ deal.verdict }}">{{ verdict_labels[deal.verdict] }}</span>
+    </div>
+    <h2><a href="/products/{{ deal.canonical_product_id }}">{{ deal.product_name }}</a></h2>
+
+    <div class="price-line">
+      {% if deal.effective_unit_price is not none %}
+        <strong>${{ '%.2f'|format(deal.landed_price) }}</strong>
+        <span>{{ deal.retailer_name or 'No retailer' }}</span>
+      {% else %}
+        <strong>No current price</strong>
+      {% endif %}
+    </div>
+    <div class="unit-line">
+      {% if deal.virtual_stacked_unit_price is not none %}
+        <strong>${{ deal.virtual_stacked_unit_price }} / unit</strong>
+        <span class="strike">${{ deal.effective_unit_price }}</span>
+      {% elif deal.effective_unit_price is not none %}
+        <strong>${{ deal.effective_unit_price }} / unit</strong>
+      {% else %}
+        <span>Add a listing or receipt price</span>
+      {% endif %}
+    </div>
+
+    <div class="signals">
+      {% if deal.median_90d is none %}
+        <span class="pill neutral">Building history</span>
+      {% elif deal.percent_below_median_90d is not none %}
+        {% if deal.percent_below_median_90d >= 0 %}
+          <span class="pill good">{{ deal.percent_below_median_90d }}% below 90d median</span>
+        {% else %}
+          <span class="pill warning">{{ -deal.percent_below_median_90d }}% above 90d median</span>
+        {% endif %}
+      {% endif %}
+      {% if deal.percentile_180d is not none %}<span class="pill neutral">{{ deal.percentile_180d|round(0) }}% percentile</span>{% endif %}
+      {% if deal.applied_promo %}
+        <span class="pill promo">Promo{{ ' · ' + deal.applied_promo.promo_code if deal.applied_promo.promo_code }}</span>
+      {% endif %}
+      {% if deal.shrinkflation_detected %}<span class="pill danger">Shrinkflation</span>{% endif %}
+    </div>
+
+    {% set product_id = deal.canonical_product_id %}
+    {% set restock_urgency = deal.restock_urgency %}
+    {% include "partials/urgency_controls.html" %}
+  </article>
+  {% endfor %}
+</section>
+{% else %}
+<section class="empty-state">
+  <img src="/static/icons/icon.svg" alt="" width="54" height="54">
+  <h2>No staples match</h2>
+  <p>Add your first household staple or loosen the filters.</p>
+  <a class="button" href="/add">Add a staple</a>
+</section>
+{% endif %}

@@ -16,6 +16,7 @@ from umbrella.schemas.core import (
     RetailerUpdate,
 )
 from umbrella.services.pricing import UnitConversionError, convert_unit, dimension_for_unit
+from umbrella.services.urls import validate_retailer_store_url, validate_store_url
 
 router = APIRouter(prefix="/api", tags=["core"], dependencies=[Depends(require_api_key)])
 BASE_UNITS = {"oz", "lb", "g", "fl_oz", "ml", "count", "sheet"}
@@ -28,6 +29,13 @@ def validate_base_unit(unit: str) -> None:
     try:
         dimension_for_unit(normalized)
     except UnitConversionError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def validate_url_or_422(url: str) -> None:
+    try:
+        validate_store_url(url)
+    except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
@@ -54,12 +62,19 @@ async def validate_listing(
     pack_unit: str,
     ignore_price_below=None,
     ignore_price_above=None,
+    url: str | None = None,
 ) -> None:
     product = await session.get(CanonicalProduct, canonical_product_id)
     if product is None:
         raise HTTPException(422, "canonical_product_id does not exist")
-    if await session.get(Retailer, retailer_id) is None:
+    retailer = await session.get(Retailer, retailer_id)
+    if retailer is None:
         raise HTTPException(422, "retailer_id does not exist")
+    if url is not None:
+        try:
+            validate_retailer_store_url(url, retailer.domain)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     if pack_qty <= 0:
         raise HTTPException(422, "pack_qty must be greater than zero")
     try:
@@ -181,6 +196,7 @@ async def list_listings(session: SessionDep):
 
 @router.post("/listings", response_model=ListingRead, status_code=status.HTTP_201_CREATED)
 async def create_listing(payload: ListingCreate, session: SessionDep):
+    validate_url_or_422(payload.url)
     await validate_listing(
         session,
         payload.canonical_product_id,
@@ -189,6 +205,7 @@ async def create_listing(payload: ListingCreate, session: SessionDep):
         payload.pack_unit,
         payload.ignore_price_below,
         payload.ignore_price_above,
+        payload.url,
     )
     listing = TrackedListing(**payload.model_dump())
     session.add(listing)
@@ -223,7 +240,11 @@ async def update_listing(listing_id: int, payload: ListingUpdate, session: Sessi
         "ignore_price_above": listing.ignore_price_above,
         **{key: value for key, value in data.items() if key in validation_keys},
     }
+    if "url" in data or "retailer_id" in data:
+        merged["url"] = data.get("url", listing.url)
     await validate_listing(session, **merged)
+    if "url" in data:
+        validate_url_or_422(data["url"])
     url_changed = "url" in data and data["url"] != listing.url
     for key, value in data.items():
         setattr(listing, key, value)

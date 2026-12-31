@@ -1,0 +1,8 @@
+<div class="card-actions" id="urgency-controls-{{ product_id }}">
+{% set next = 'watch' if restock_urgency == 'need_soon' else ('stocked' if restock_urgency == 'watch' else 'need_soon') %}
+<span class="pill urgency-{{ restock_urgency }}">{{ urgency_labels[restock_urgency] }}</span>
+<form hx-patch="/ui/products/{{ product_id }}/urgency" hx-target="#urgency-controls-{{ product_id }}" hx-swap="outerHTML">
+  <input type="hidden" name="restock_urgency" value="{{ next }}">
+  <button class="text-button" type="submit">Mark {{ urgency_labels[next] }}</button>
+</form>
+</div>

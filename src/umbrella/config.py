@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     umbrella_port: int = 8085
     umbrella_secret_key: str
     webhook_secret: str
+    household_passcode: str = ""
     database_url: str
     sync_interval_hours: int = 6
     digest_cron_hour: int = 8
@@ -42,14 +43,19 @@ class Settings(BaseSettings):
     )
     searxng_url: str = "http://searxng:8080"
 
-    @field_validator("postgres_password", "umbrella_secret_key", "webhook_secret")
+    @field_validator(
+        "postgres_password", "umbrella_secret_key", "webhook_secret", "household_passcode"
+    )
     @classmethod
     def reject_empty_or_example_secret(cls, value: str, info) -> str:
         placeholders = {
             "postgres_password": {"change_me_strong_password"},
             "umbrella_secret_key": {"change_me_random_hex_64"},
             "webhook_secret": {"change_me_webhook_shared_secret"},
+            "household_passcode": {"change_me_household_passcode"},
         }
+        if info.field_name == "household_passcode" and not value:
+            return value
         if not value or value in placeholders[info.field_name]:
             raise ValueError(f"{info.field_name.upper()} must be set to a non-example secret")
         if info.field_name in {"umbrella_secret_key", "webhook_secret"}:

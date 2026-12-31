@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Umbrella">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icons/icon.svg">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+  <title>{% block title %}Umbrella{% endblock %}</title>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Umbrella home">
+      <img src="/static/icons/icon.svg" alt="" width="30" height="30">
+      <span>Umbrella</span>
+    </a>
+    <nav class="desktop-nav" aria-label="Primary">
+      <a href="/" class="{{ 'active' if request.url.path == '/' }}">Deals</a>
+      <a href="/promos" class="{{ 'active' if request.url.path.startswith('/promos') }}">Promos</a>
+      <a href="/approvals" class="{{ 'active' if request.url.path.startswith('/approvals') }}">Queue</a>
+      <a href="/add" class="{{ 'active' if request.url.path.startswith('/add') }}">Add</a>
+      <a href="/settings" class="{{ 'active' if request.url.path.startswith('/settings') }}">Settings</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  <nav class="bottom-nav" aria-label="Primary mobile">
+    <a href="/" class="{{ 'active' if request.url.path == '/' }}"><span>◆</span>Deals</a>
+    <a href="/promos" class="{{ 'active' if request.url.path.startswith('/promos') }}"><span>%</span>Promos</a>
+    <a href="/approvals" class="{{ 'active' if request.url.path.startswith('/approvals') }}"><span>✓</span>Queue</a>
+    <a href="/add" class="{{ 'active' if request.url.path.startswith('/add') }}"><span>+</span>Add</a>
+    <a href="/settings" class="{{ 'active' if request.url.path.startswith('/settings') }}"><span>⚙</span>Settings</a>
+  </nav>
+</body>
+</html>

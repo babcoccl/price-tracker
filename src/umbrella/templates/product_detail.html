@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} · Umbrella{% endblock %}
+{% block content %}
+<section class="detail-header">
+  <div>
+    <p class="eyebrow">{{ product.category }}</p>
+    <h1>{{ product.name }}</h1>
+    <div class="signals">
+      <span class="verdict verdict-badge-{{ score.verdict }}">{{ verdict_labels[score.verdict] }}</span>
+      <span class="pill urgency-{{ product.restock_urgency }}">{{ urgency_labels[product.restock_urgency] }}</span>
+      {% if score.shrinkflation_detected %}<span class="pill danger">Shrinkflation detected</span>{% endif %}
+      {% if score.median_90d is none %}<span class="pill neutral">Building history</span>{% endif %}
+    </div>
+  </div>
+  <a class="button secondary" href="/">Back to deals</a>
+</section>
+
+<section class="panel chart-panel">
+  <div class="section-heading">
+    <div>
+      <h2>Price history</h2>
+      <p>Manual receipts are diamonds; scraped prices are circles.</p>
+    </div>
+    <div class="range-toggle" role="group" aria-label="History range">
+      {% for option in [30, 90, 180, 365] %}
+      <button type="button" class="{{ 'active' if days == option }}" data-days="{{ option }}">{{ option }}d</button>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="chart-wrap"><canvas id="priceChart" aria-label="Effective unit price history"></canvas></div>
+</section>
+
+<section class="panel" id="listings">
+  <div class="section-heading">
+    <div>
+      <h2>Retailer comparison</h2>
+      <p>Latest landed cost for each tracked store URL.</p>
+    </div>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Retailer</th><th>Pack</th><th>Raw</th><th>Ship/Tax</th><th>Landed</th><th>Unit</th><th>Stock</th><th></th></tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        {% set obs = row.observation %}
+        <tr>
+          <td><a href="{{ row.listing.url }}" target="_blank" rel="noopener">{{ row.retailer.name }}</a></td>
+          <td>{{ row.listing.pack_qty }} {{ row.listing.pack_unit }}</td>
+          <td>{{ '$' ~ obs.raw_price if obs else '—' }}</td>
+          <td>{{ ('$' ~ obs.shipping_cost ~ ' / $' ~ obs.tax_cost) if obs else '—' }}</td>
+          <td>{{ '$' ~ obs.landed_price if obs else '—' }}</td>
+          <td>{{ ('$' ~ obs.effective_unit_price ~ ' / ' ~ product.base_unit) if obs else '—' }}</td>
+          <td>{% if obs %}{{ 'In stock' if obs.in_stock else 'Out' }}{% else %}—{% endif %}</td>
+          <td class="row-actions">
+            <details>
+              <summary>Edit</summary>
+              <form method="post" action="/ui/listings/{{ row.listing.id }}/edit" class="inline-edit">
+                <label>Pack qty <input name="pack_qty" type="number" step="0.0001" value="{{ row.listing.pack_qty }}" required></label>
+                <label>Pack unit <input name="pack_unit" value="{{ row.listing.pack_unit }}" required></label>
+                <label><input type="checkbox" name="active" {{ 'checked' if row.listing.active }}> Active</label>
+                <button type="submit">Save</button>
+              </form>
+            </details>
+            <form method="post" action="/ui/listings/{{ row.listing.id }}/delete" onsubmit="return confirm('Delete this listing?')">
+              <button class="text-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No tracked listings yet. Add a store URL below.</p>
+  {% endif %}
+
+  <details class="subpanel">
+    <summary>Add listing</summary>
+    <form method="post" action="/ui/products/{{ product.id }}/listings" class="form-grid">
+      <label>Retailer
+        <select name="retailer_id" required>
+          {% for retailer in retailers %}<option value="{{ retailer.id }}">{{ retailer.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Store URL <input name="url" type="url" placeholder="https://" required></label>
+      <label>Pack qty <input name="pack_qty" type="number" min="0" step="0.0001" required></label>
+      <label>Pack unit <input name="pack_unit" placeholder="count, oz, fl_oz" required></label>
+      <button class="button" type="submit">Add listing</button>
+    </form>
+    <form hx-get="/ui/preview-url" hx-target="#preview-result" hx-swap="innerHTML" class="preview-form">
+      <input name="url" type="url" placeholder="Paste URL to preview metadata">
+      <button class="button secondary" type="submit">Preview URL</button>
+    </form>
+    <div id="preview-result" class="preview-result"></div>
+  </details>
+</section>
+
+<section class="panel" id="log-price">
+  <div class="section-heading">
+    <div>
+      <h2>Log local / receipt price</h2>
+      <p>Use this for in-store, curbside, or receipt-only prices.</p>
+    </div>
+  </div>
+  <form method="post" action="/ui/products/{{ product.id }}/observations/manual" class="form-grid">
+    <label>Retailer
+      <select name="retailer_id" required>
+        {% for retailer in retailers %}<option value="{{ retailer.id }}">{{ retailer.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Receipt price <input name="raw_price" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+    <label>Pack qty <input name="pack_qty" type="number" min="0" step="0.0001" inputmode="decimal" required></label>
+    <label>Pack unit <input name="pack_unit" placeholder="{{ product.base_unit }}" required></label>
+    <label class="wide">Note <input name="note" placeholder="Store, coupon, or receipt note"></label>
+    <button class="button" type="submit">Log price</button>
+  </form>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+const initialChart = {{ chart_json|safe }};
+let chart;
+function renderChart(payload) {
+  const points = payload.points;
+  const labels = points.map(point => point.x.slice(0, 10));
+  const ctx = document.getElementById('priceChart');
+  const manual = point => point.price_type === 'manual_receipt';
+  const reference = value => labels.map(() => value);
+  const datasets = [{
+    label: 'Effective unit price',
+    data: points.map(point => point.y),
+    borderColor: '#0f766e',
+    backgroundColor: '#0f766e',
+    tension: 0.25,
+    pointRadius: context => manual(points[context.dataIndex]) ? 5 : 3,
+    pointStyle: context => manual(points[context.dataIndex]) ? 'rectRot' : 'circle',
+    pointBackgroundColor: context => manual(points[context.dataIndex]) ? '#d97706' : '#0f766e'
+  }];
+  if (payload.median_90d !== null) {
+    datasets.push({label: '90-day median', data: reference(payload.median_90d), borderColor: '#64748b', borderDash: [7, 6], pointRadius: 0, borderWidth: 1.5});
+  }
+  if (payload.target_unit_price !== null) {
+    datasets.push({label: 'Target price', data: reference(payload.target_unit_price), borderColor: '#dc2626', borderDash: [3, 4], pointRadius: 0, borderWidth: 1.5});
+  }
+  if (chart) {
+    chart.data.labels = labels;
+    chart.data.datasets = datasets;
+    chart.update();
+    return;
+  }
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {labels, datasets},
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {mode: 'nearest', intersect: false},
+      scales: {y: {ticks: {callback: value => '$' + Number(value).toFixed(2)}}},
+      plugins: {legend: {position: 'bottom'}}
+    }
+  });
+}
+renderChart(initialChart);
+document.querySelectorAll('.range-toggle button').forEach(button => {
+  button.addEventListener('click', async () => {
+    document.querySelectorAll('.range-toggle button').forEach(item => item.classList.remove('active'));
+    button.classList.add('active');
+    const response = await fetch(`/ui/products/{{ product.id }}/score?days=${button.dataset.days}`);
+    if (response.ok) renderChart(await response.json());
+  });
+});
+</script>
+{% endblock %}

@@ -81,6 +81,7 @@ async def test_noop_notifier_is_used_for_placeholder_and_does_not_log(db_session
         postgres_password="postgres-secret",
         umbrella_secret_key="api-secret",
         webhook_secret="webhook-secret",
+        household_passcode="household-passcode",
         ntfy_url="https://ntfy.sh/replace_with_private_topic",
     )
     notifier = build_notifier(settings)

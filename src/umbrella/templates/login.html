@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <title>Sign in · Umbrella</title>
+</head>
+<body>
+  <main class="page login-page">
+    <section class="panel login-panel">
+      <img class="login-icon" src="/static/icons/icon.svg" alt="" width="56" height="56">
+      <h1>Umbrella</h1>
+      <p>Enter the household passcode to continue.</p>
+      {% if error %}<div class="notice error">{{ error }}</div>{% endif %}
+      <form method="post" action="/login" class="stacked-form">
+        <label>Household passcode
+          <input name="password" type="password" autocomplete="current-password" required autofocus>
+        </label>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

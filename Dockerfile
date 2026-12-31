@@ -7,6 +7,8 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY src ./src
+COPY src/umbrella/templates ./src/umbrella/templates
+COPY src/umbrella/static ./src/umbrella/static
 COPY alembic ./alembic
 COPY alembic.ini ./
 COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
