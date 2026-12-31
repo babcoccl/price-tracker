@@ -16,6 +16,7 @@ from umbrella.adapters.pricebuddy import (
 )
 from umbrella.models import PriceObservation, TrackedListing
 from umbrella.services.pricing import UnitConversionError, calculate_landed_cost, convert_unit
+from umbrella.services.urls import validate_retailer_store_url
 
 if TYPE_CHECKING:
     from umbrella.adapters.notifier import Notifier
@@ -179,6 +180,11 @@ async def link_unmapped_listings(session: AsyncSession, client: PriceBuddyProtoc
             listing.pricebuddy_product_id = product.id
             listing.pricebuddy_link_id = entry.url_id
             linked += 1
+            continue
+        try:
+            validate_retailer_store_url(listing.url, listing.retailer.domain)
+        except ValueError:
+            logger.warning("Skipping unsafe or mismatched listing URL %s", listing.id)
             continue
         try:
             created = await client.create_product_or_link(

@@ -52,7 +52,7 @@ from umbrella.services.household import (
 )
 from umbrella.services.scoring import score_active_products, score_product
 from umbrella.services.sync import sync_all_listings
-from umbrella.services.urls import validate_store_url
+from umbrella.services.urls import hostname_matches, validate_store_url
 
 logger = logging.getLogger(__name__)
 
@@ -431,7 +431,7 @@ async def add_listing_form(product_id: int, request: Request, session: SessionDe
     if not url:
         raise HTTPException(422, "url is required")
     validate_url_or_422(url)
-    await validate_listing(session, product_id, retailer_id, pack_qty, pack_unit)
+    await validate_listing(session, product_id, retailer_id, pack_qty, pack_unit, url=url)
     listing = TrackedListing(
         canonical_product_id=product_id,
         retailer_id=retailer_id,
@@ -442,12 +442,6 @@ async def add_listing_form(product_id: int, request: Request, session: SessionDe
     session.add(listing)
     await commit_or_409(session)
     return redirect(f"/products/{product_id}#listings")
-
-
-def hostname_matches(domain: str, hostname: str) -> bool:
-    expected = domain.strip().lower().rstrip(".")
-    candidate = hostname.strip().lower().rstrip(".")
-    return candidate == expected or candidate.endswith(f".{expected}")
 
 
 async def preview_destination_allowed(session, url: str) -> bool:
@@ -721,7 +715,7 @@ async def quick_add_form(request: Request, session: SessionDep):
         retailer_id = int(data["retailer_id"])
         pack_qty = required_decimal(data.get("pack_qty"), "pack_qty")
         pack_unit = str(data.get("pack_unit", ""))
-        await validate_listing(session, product.id, retailer_id, pack_qty, pack_unit)
+        await validate_listing(session, product.id, retailer_id, pack_qty, pack_unit, url=url)
         session.add(
             TrackedListing(
                 canonical_product_id=product.id,

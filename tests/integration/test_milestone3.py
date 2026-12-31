@@ -408,3 +408,30 @@ def test_urgency_partial_preserves_target_wrapper():
         .read_text()
     )
     assert 'id="urgency-controls-{{ product_id }}"' in html
+
+
+async def test_listing_urls_must_match_retailer_domain(client, seeded_listing):
+    response = await client.post(
+        "/api/listings",
+        json={
+            "canonical_product_id": seeded_listing["product_id"],
+            "retailer_id": seeded_listing["retailer_id"],
+            "url": "http://169.254.169.254/latest/meta-data",
+            "pack_qty": "84",
+            "pack_unit": "count",
+        },
+    )
+    assert response.status_code == 422
+
+    mismatch = await client.post(
+        "/api/listings",
+        json={
+            "canonical_product_id": seeded_listing["product_id"],
+            "retailer_id": seeded_listing["retailer_id"],
+            "url": "https://evil.example/product",
+            "pack_qty": "84",
+            "pack_unit": "count",
+        },
+    )
+    assert mismatch.status_code == 422
+    assert "retailer domain" in mismatch.text
