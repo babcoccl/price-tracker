@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from fastapi import HTTPException
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +17,7 @@ from umbrella.models import (
     Retailer,
     TrackedListing,
 )
-from umbrella.schemas.core import ApprovalOverride, ManualObservationCreate
+from umbrella.schemas.core import ApprovalOverride, ManualObservationCreate, PromoEventCreate
 from umbrella.services.pricing import UnitConversionError, calculate_landed_cost, convert_unit
 from umbrella.services.sync import select_price_cache_entry
 from umbrella.services.urls import validate_store_url
@@ -202,29 +203,43 @@ async def approve_low_confidence_promo(
     overrides: dict[str, Any],
 ) -> PromoEvent:
     payload = {**item.payload_json, **overrides}
+    system_fields = {"id", "parse_status", "parse_attempts", "created_at"} & payload.keys()
+    if system_fields:
+        fields = ", ".join(sorted(system_fields))
+        raise HTTPException(422, f"Promo approval cannot set system fields: {fields}")
     if not payload.get("raw_title"):
         raise HTTPException(422, "Missing required promo field: raw_title")
     retailer_id = payload.get("retailer_id") or item.retailer_id
     if retailer_id is not None and await session.get(Retailer, int(retailer_id)) is None:
         raise HTTPException(422, "retailer_id does not exist")
-    promo_fields = {
-        "retailer_id": int(retailer_id) if retailer_id is not None else None,
-        "source": payload.get("source") or "manual",
-        "external_ref": payload.get("external_ref"),
-        "raw_title": payload["raw_title"],
-        "raw_body": payload.get("raw_body"),
-        "parse_status": "parsed",
-        "discount_type": payload.get("discount_type"),
-        "discount_value": payload.get("discount_value"),
-        "min_spend": payload.get("min_spend"),
-        "scope_type": payload.get("scope_type"),
-        "scope_keywords": parse_keywords_value(payload.get("scope_keywords")),
-        "promo_code": payload.get("promo_code"),
-        "starts_at": parse_datetime_value(payload.get("starts_at")),
-        "expires_at": parse_datetime_value(payload.get("expires_at")),
-        "confidence": payload.get("confidence"),
-    }
-    promo = PromoEvent(**promo_fields)
+    try:
+        validated = PromoEventCreate(
+            retailer_id=int(retailer_id) if retailer_id is not None else None,
+            source=payload.get("source") or "manual",
+            external_ref=payload.get("external_ref"),
+            raw_title=str(payload["raw_title"]),
+            raw_body=payload.get("raw_body"),
+            parse_status="parsed",
+            discount_type=payload.get("discount_type"),
+            discount_value=payload.get("discount_value"),
+            min_spend=payload.get("min_spend"),
+            scope_type=payload.get("scope_type"),
+            scope_keywords=parse_keywords_value(payload.get("scope_keywords")),
+            promo_code=payload.get("promo_code"),
+            starts_at=parse_datetime_value(payload.get("starts_at")),
+            expires_at=parse_datetime_value(payload.get("expires_at")),
+            confidence=payload.get("confidence"),
+        )
+    except ValidationError as exc:
+        raise HTTPException(422, "Invalid promo approval payload") from exc
+    for field in ("discount_value", "min_spend"):
+        value = getattr(validated, field)
+        if value is not None and value < 0:
+            raise HTTPException(422, f"{field} must not be negative")
+    confidence = validated.confidence
+    if confidence is not None and not Decimal("0") <= confidence <= Decimal("1"):
+        raise HTTPException(422, "confidence must be between 0 and 1")
+    promo = PromoEvent(**validated.model_dump())
     session.add(promo)
     await session.flush()
     return promo

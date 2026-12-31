@@ -349,3 +349,30 @@ async def test_preview_url_restricts_destinations_to_watched_public_retailers(
     )
     assert unrelated.status_code == 200
     assert "watched retailer domain" in unrelated.text
+
+
+async def test_promo_approval_rejects_invalid_and_system_payload_fields(
+    client, seeded_listing
+):
+    invalid = await client.post(
+        "/api/approvals",
+        json={
+            "item_type": "low_confidence_promo",
+            "retailer_id": seeded_listing["retailer_id"],
+            "payload_json": {"raw_title": "Bad discount", "discount_value": "not-a-number"},
+        },
+    )
+    approve_invalid = await client.post(f"/api/approvals/{invalid.json()['id']}/approve")
+    assert approve_invalid.status_code == 422
+
+    system = await client.post(
+        "/api/approvals",
+        json={
+            "item_type": "low_confidence_promo",
+            "retailer_id": seeded_listing["retailer_id"],
+            "payload_json": {"raw_title": "Forged", "id": 1, "parse_attempts": 99},
+        },
+    )
+    approve_system = await client.post(f"/api/approvals/{system.json()['id']}/approve")
+    assert approve_system.status_code == 422
+    assert "system fields" in approve_system.text
